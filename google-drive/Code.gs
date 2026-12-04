@@ -43,10 +43,15 @@ function doPost(e) {
     payload = { ok: false, error: String((err && err.message) || err) };
   }
   payload.source = "ginseng-drive";
+  var json = JSON.stringify(payload).replace(/</g, "\\u003c");
   var html =
-    "<!doctype html><meta charset=\"utf-8\"><script>parent.postMessage(" +
-    JSON.stringify(payload) +
-    ', "*");</script>';
+    '<!doctype html><meta charset="utf-8"><script>' +
+    "var message=" + json + ";" +
+    "function send(win){try{if(win&&win.postMessage)win.postMessage(message,\"*\");}catch(err){}}" +
+    "send(window.top);" +
+    "try{send(window.parent&&window.parent.parent);}catch(err){}" +
+    "send(window.parent);" +
+    "</script>";
   return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -129,8 +134,9 @@ function mimeForName(name) {
 
 function cleanName(value) {
   var name = String(value || "").replace(/\\/g, "/").split("/").pop().replace(/^\s+|\s+$/g, "");
+  name = name.replace(/\s+/g, " ");
   if (!name || name.length > 80 || name.indexOf("..") !== -1) return "";
-  if (!/^[^\s:*?"<>|]+$/.test(name)) return "";
+  if (/[\\\/:*?"<>|]/.test(name)) return "";
   if (!isPicture(name)) return "";
   return name;
 }
