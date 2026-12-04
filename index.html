@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人蔘產生器</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>人蔘產生器</h1>
+      <p>用這張人蔘當底，配上頭飾、服飾、裝飾。可以自己選，也可以隨機。產出的圖是 400×400，沒有字，也沒有外框。</p>
+    </header>
+    <div class="layout">
+      <section class="stage" aria-label="產生結果">
+        <canvas id="preview" width="800" height="800">人蔘預覽</canvas>
+        <p id="combo" class="combo" aria-live="polite">人蔘準備中</p>
+        <div class="actions">
+          <button type="button" id="random-all" disabled>隨機一套</button>
+          <button type="button" id="clear" class="secondary" disabled>全部拿掉</button>
+          <button type="button" id="download" class="secondary" disabled>下載 400×400</button>
+        </div>
+      </section>
+      <section id="pickers" class="pickers" aria-label="裝備選擇"></section>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
