@@ -163,7 +163,9 @@ function paintPreview() {
   draw(preview.getContext("2d"), state);
   combo.textContent = selectionLabel(state);
   for (const slot of SLOTS) {
-    for (const button of pickers.querySelectorAll(`[data-slot="${slot}"]`)) {
+    const chosen = pickers.querySelector(`.group[data-slot="${slot}"] .group-current`);
+    if (chosen) chosen.textContent = findItem(slot, state[slot]).name;
+    for (const button of pickers.querySelectorAll(`.option[data-slot="${slot}"]`)) {
       button.setAttribute("aria-pressed", String(button.dataset.id === state[slot]));
     }
   }
@@ -205,23 +207,45 @@ function randomOutfit() {
 
 function buildPickers() {
   for (const slot of SLOTS) {
-    const group = document.createElement("div");
-    group.className = "group";
+    const group = document.createElement("section");
+    group.className = "group is-collapsed";
+    group.dataset.slot = slot;
 
     const bar = document.createElement("div");
     bar.className = "group-bar";
+    const heading = document.createElement("div");
     const title = document.createElement("h2");
     title.textContent = SLOT_NAME[slot];
+    const current = document.createElement("p");
+    current.className = "group-current";
+    current.textContent = "無";
+    heading.append(title, current);
+
+    const actions = document.createElement("div");
+    actions.className = "group-actions";
     const dice = document.createElement("button");
     dice.type = "button";
     dice.className = "text-btn";
     dice.textContent = "隨機這項";
     dice.disabled = true;
-    dice.addEventListener("click", () => {
+    dice.addEventListener("click", (event) => {
+      event.stopPropagation();
       pickRandom(slot, true);
       paintPreview();
     });
-    bar.append(title, dice);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "group-toggle";
+    toggle.textContent = "展開";
+    toggle.setAttribute("aria-expanded", "false");
+    actions.append(dice, toggle);
+    bar.append(heading, actions);
+    bar.addEventListener("click", () => {
+      const collapsed = !group.classList.contains("is-collapsed");
+      group.classList.toggle("is-collapsed", collapsed);
+      toggle.textContent = collapsed ? "展開" : "收合";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+    });
 
     const options = document.createElement("div");
     options.className = "options";

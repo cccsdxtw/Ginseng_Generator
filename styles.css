@@ -233,16 +233,40 @@ button {
 
 .group-bar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 2px 4px 10px;
+  margin: 2px 4px 0;
+  cursor: pointer;
+}
+
+.group:not(.is-collapsed) .group-bar {
+  margin-bottom: 10px;
 }
 
 .group-bar h2 {
   margin: 0;
   font-size: 18px;
   letter-spacing: 0.08em;
+}
+
+.group-current {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.group-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.group.is-collapsed .options {
+  display: none;
 }
 
 .text-btn {
@@ -293,6 +317,7 @@ button {
 .text-btn:focus-visible,
 #themeToggle:focus-visible,
 .credits-toggle:focus-visible,
+.group-toggle:focus-visible,
 .credits-head:focus-visible,
 .history-menu li button:focus-visible {
   outline: 3px solid #8fce97;
@@ -329,7 +354,8 @@ button {
   line-height: 1.5;
 }
 
-.credits-toggle {
+.credits-toggle,
+.group-toggle {
   flex: 0 0 auto;
   padding: 6px 12px;
   border: 1px solid var(--line);
