@@ -232,3 +232,80 @@ Promise.all(assetUrls().map(async (src) => images.set(src, await loadImage(src))
   .catch(() => {
     combo.textContent = "圖沒有載入，重新整理再試一次。";
   });
+
+const themeKey = "ginseng_theme";
+const themeToggle = document.querySelector("#themeToggle");
+
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  if (next === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  try {
+    localStorage.setItem(themeKey, next);
+  } catch (e) {}
+  const isDark = next === "dark";
+  themeToggle.textContent = isDark ? "白天模式" : "黑夜模式";
+  themeToggle.setAttribute("aria-pressed", String(isDark));
+}
+
+applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+themeToggle.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+
+function bindCollapse(section) {
+  const head = section.querySelector(".credits-head");
+  const button = section.querySelector(".credits-toggle");
+  head.addEventListener("click", (event) => {
+    if (event.target.closest("a")) return;
+    const collapsed = !section.classList.contains("is-collapsed");
+    section.classList.toggle("is-collapsed", collapsed);
+    button.textContent = collapsed ? "展開" : "收合";
+    button.setAttribute("aria-expanded", String(!collapsed));
+  });
+}
+
+for (const section of document.querySelectorAll(".credits")) bindCollapse(section);
+
+const HISTORY = [
+  { tag: "目前", note: "黑夜模式，以及製作名單、歷史版本" },
+  { tag: "產生器", note: "這張人蔘當底。頭飾、服飾、裝飾可選或隨機，下載 400×400" },
+];
+const pinKey = "ginseng_pinned_version";
+const historyList = document.querySelector("#historyVersionList");
+const historyStatus = document.querySelector("#historyStatus");
+let pinned = "";
+try {
+  pinned = localStorage.getItem(pinKey) || "";
+} catch (e) {}
+
+function renderHistory() {
+  historyList.replaceChildren();
+  for (const item of HISTORY) {
+    const li = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const tag = document.createElement("span");
+    tag.className = "history-tag";
+    tag.textContent = item.tag;
+    const note = document.createElement("span");
+    note.className = "history-note";
+    note.textContent = item.note;
+    button.append(tag, note);
+    if (item.tag === pinned) button.classList.add("is-selected");
+    button.addEventListener("click", () => {
+      pinned = item.tag;
+      try {
+        localStorage.setItem(pinKey, item.tag);
+        localStorage.setItem("ginseng_auto_update", "off");
+      } catch (e) {}
+      renderHistory();
+      historyStatus.textContent = `已選擇 ${item.tag}。這一頁沒有安裝包可以覆蓋，自動更新保持關閉。`;
+    });
+    li.append(button);
+    historyList.append(li);
+  }
+}
+
+renderHistory();

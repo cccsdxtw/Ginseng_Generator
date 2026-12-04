@@ -4,12 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>人蔘產生器</title>
+  <script>
+    try {
+      if (localStorage.getItem("ginseng_theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="wrap">
     <header>
-      <h1>人蔘產生器</h1>
+      <div class="header-top">
+        <h1>人蔘產生器</h1>
+        <button type="button" id="themeToggle" aria-pressed="false">黑夜模式</button>
+      </div>
       <p>用這張人蔘當底，配上頭飾、服飾、裝飾。可以自己選，也可以隨機。產出的圖是 400×400，沒有字，也沒有外框。</p>
     </header>
     <div class="layout">
@@ -24,6 +34,73 @@
       </section>
       <section id="pickers" class="pickers" aria-label="裝備選擇"></section>
     </div>
+
+    <section class="credits is-collapsed" id="credits" aria-label="製作名單、感恩專區">
+      <div class="credits-head">
+        <div>
+          <h2>製作名單 / 感恩專區</h2>
+          <p>謝謝一起把拉基的 OBS 工具箱做出來的人。</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="creditsBody">展開</button>
+      </div>
+      <div class="credits-body" id="creditsBody">
+        <ul class="credit-list">
+          <li class="credit-card">
+            <img src="https://avatars.githubusercontent.com/u/29847865?v=4" alt="拉基蛋" width="48" height="48" />
+            <div class="meta">
+              <p class="name">拉基蛋 <span class="role">作者本人</span></p>
+              <p class="desc">說人話的工程師<br />卡在桶子裡的蛋</p>
+              <div class="links">
+                <a href="https://www.twitch.tv/garbage_egg" target="_blank" rel="noopener">Twitch</a>
+              </div>
+            </div>
+          </li>
+          <li class="credit-card">
+            <img src="https://cursor.com/apple-touch-icon.png" alt="Cursor" width="48" height="48" />
+            <div class="meta">
+              <p class="name">Cursor <span class="role">協作者</span></p>
+              <p class="desc">好用的 AI 工具</p>
+              <div class="links">
+                <a href="https://cursor.com" target="_blank" rel="noopener">官網</a>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <div class="sponsor">
+          <h3>贊助</h3>
+          <p>喜歡這套工具的話，歡迎請作者喝杯咖啡。</p>
+          <a class="kofi-btn" href="https://ko-fi.com/cccsdxtw" target="_blank" rel="noopener">Ko-fi · 贊助</a>
+        </div>
+        <div class="bug-report">
+          <h3>BUG 回報</h3>
+          <p>用起來怪怪的、壞掉、或有想法，歡迎從下面管道找我們。</p>
+          <ul class="bug-report-list">
+            <li><span class="tag">Lit.Link</span><a href="https://lit.link/en/lajidan" target="_blank" rel="noopener">lajidan</a></li>
+            <li><span class="tag">FB 粉絲團</span><a href="https://www.facebook.com/garbageegg/" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">GitHub</span><a href="https://github.com/cccsdxtw" target="_blank" rel="noopener">董浩</a></li>
+            <li><span class="tag">Discord</span><a href="https://discord.com/invite/pegSKKWh8w" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">Email</span><a href="mailto:hi0729@hotmail.com">hi0729@hotmail.com</a></li>
+            <li><span class="tag">Email</span><a href="mailto:cccsdxtw@gmail.com">cccsdxtw@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="credits is-collapsed" id="historyVersions" aria-label="歷史版本">
+      <div class="credits-head">
+        <div>
+          <h2>歷史版本</h2>
+          <p>清單直接展開，旁邊是那一版在做什麼。上下滑動後點一下，就覆蓋到那一版，並關掉自動更新。</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="historyVersionsBody">展開</button>
+      </div>
+      <div class="credits-body" id="historyVersionsBody">
+        <div class="history-menu" id="historyVersionMenu">
+          <ul id="historyVersionList"></ul>
+        </div>
+        <p class="history-status" id="historyStatus"></p>
+      </div>
+    </section>
   </div>
   <script src="app.js"></script>
 </body>
