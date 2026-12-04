@@ -1,37 +1,25 @@
-// Items are drawn in the same 549×549 space as assets/base.png.
-// "back" paints behind the ginseng. "front" paints on top.
-// To add a look: put an SVG in assets/items and add one entry here.
+// Layers use the same 549×549 frame as assets/base.png.
+// Drop SVG, PNG, or JPG into assets/頭飾, assets/服飾, or assets/裝飾.
+// The button label is the filename. 名稱.back.png is painted behind the ginseng;
+// 名稱.front.png is painted on top. A file without .back/.front is painted on top.
 
 const SLOTS = ["head", "clothes", "decor"];
 const SLOT_NAME = { head: "頭飾", clothes: "服飾", decor: "裝飾" };
+const SLOT_DIR = { head: "assets/頭飾", clothes: "assets/服飾", decor: "assets/裝飾" };
 const BASE = "assets/base.png";
+const CATALOG = { head: [], clothes: [], decor: [] };
+const LAYER_RE = /^(.*)\.(back|front)\.(svg|png|jpe?g)$/i;
+const PLAIN_RE = /^(.*)\.(svg|png|jpe?g)$/i;
 
-const CATALOG = {
-  head: [
-    { id: "none", name: "無" },
-    { id: "flowers", name: "花冠", front: "assets/items/flowers.svg" },
-    { id: "ribbon", name: "紅絲帶", front: "assets/items/ribbon.svg" },
-    { id: "hat", name: "斗笠", back: "assets/items/hat.svg" },
-    { id: "crown", name: "小皇冠", front: "assets/items/crown.svg" },
-    { id: "star", name: "星星髮夾", front: "assets/items/star.svg" },
-  ],
-  clothes: [
-    { id: "none", name: "無" },
-    { id: "cape", name: "紅披風", back: "assets/items/cape-back.svg", front: "assets/items/cape-front.svg" },
-    { id: "scarf", name: "圍巾", front: "assets/items/scarf.svg" },
-    { id: "vest", name: "短背心", front: "assets/items/vest.svg" },
-    { id: "robe", name: "藍法袍", front: "assets/items/robe.svg" },
-    { id: "kerchief", name: "黃領巾", front: "assets/items/kerchief.svg" },
-  ],
-  decor: [
-    { id: "none", name: "無" },
-    { id: "beads", name: "念珠", front: "assets/items/beads.svg" },
-    { id: "necklace", name: "項鍊", front: "assets/items/necklace.svg" },
-    { id: "bell", name: "金鈴", front: "assets/items/bell.svg" },
-    { id: "blush", name: "腮紅", front: "assets/items/blush.svg" },
-    { id: "brooch", name: "胸花", front: "assets/items/brooch.svg" },
-  ],
-};
+function parseFile(file) {
+  const layered = file.match(LAYER_RE);
+  if (layered) {
+    return { stem: layered[1], layer: layered[2].toLowerCase(), ext: layered[3].toLowerCase() };
+  }
+  const plain = file.match(PLAIN_RE);
+  if (!plain) return null;
+  return { stem: plain[1], layer: "front", ext: plain[2].toLowerCase() };
+}
 
 const BG_COLOR = {
   white: "#ffffff",
@@ -50,6 +38,47 @@ const pickers = document.querySelector("#pickers");
 const randomAllButton = document.querySelector("#random-all");
 const clearButton = document.querySelector("#clear");
 const downloadButton = document.querySelector("#download");
+
+function fileUrl(folder, filename) {
+  return `${folder}/${encodeURIComponent(filename)}`;
+}
+
+async function listFiles(folder) {
+  const response = await fetch(`${folder}/`);
+  if (!response.ok) throw new Error(folder);
+  const html = await response.text();
+  const found = new Set();
+  for (const match of html.matchAll(/href="([^"]+)"/gi)) {
+    let href = match[1].split("?")[0].split("#")[0];
+    try {
+      href = decodeURIComponent(href);
+    } catch (e) {}
+    const name = href.split("/").filter(Boolean).pop();
+    if (!name || name === ".." || href.endsWith("/")) continue;
+    if (parseFile(name)) found.add(name);
+  }
+  return [...found];
+}
+
+function itemsFromFiles(folder, files) {
+  const groups = new Map();
+  for (const file of files) {
+    const parsed = parseFile(file);
+    if (!parsed) continue;
+    const name = `${parsed.stem}.${parsed.ext}`;
+    if (!groups.has(name)) groups.set(name, { id: name, name, back: null, front: null });
+    groups.get(name)[parsed.layer] = fileUrl(folder, file);
+  }
+  const items = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+  return [{ id: "none", name: "無" }, ...items];
+}
+
+async function loadCatalog() {
+  await Promise.all(SLOTS.map(async (slot) => {
+    const files = await listFiles(SLOT_DIR[slot]);
+    CATALOG[slot] = itemsFromFiles(SLOT_DIR[slot], files);
+  }));
+}
 
 function findItem(slot, id) {
   return CATALOG[slot].find((entry) => entry.id === id);
@@ -220,7 +249,7 @@ function download() {
   out.height = 400;
   draw(out.getContext("2d"), state);
   const link = document.createElement("a");
-  const names = SLOTS.map((slot) => current(slot).name);
+  const names = SLOTS.map((slot) => current(slot).name.replace(/\.(svg|png|jpe?g)$/i, ""));
   link.download = `人蔘-${names.join("-")}-${BG_NAME[state.bg]}.png`;
   link.href = out.toDataURL("image/png");
   link.click();
@@ -229,9 +258,6 @@ function download() {
 function enableControls() {
   for (const button of document.querySelectorAll("button")) button.disabled = false;
 }
-
-buildPickers();
-readHash();
 
 randomAllButton.addEventListener("click", randomOutfit);
 clearButton.addEventListener("click", () => {
@@ -248,14 +274,19 @@ for (const button of document.querySelectorAll(".bg-option")) {
   });
 }
 
-Promise.all(assetUrls().map(async (src) => images.set(src, await loadImage(src))))
+loadCatalog()
+  .then(() => {
+    readHash();
+    buildPickers();
+    return Promise.all(assetUrls().map(async (src) => images.set(src, await loadImage(src))));
+  })
   .then(() => {
     paintThumbs();
     paintPreview();
     enableControls();
   })
   .catch(() => {
-    combo.textContent = "圖沒有載入，重新整理再試一次。";
+    combo.textContent = "圖沒有載入。請用靜態伺服器打開這個資料夾，再重新整理。";
   });
 
 const themeKey = "ginseng_theme";

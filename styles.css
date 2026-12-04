@@ -84,8 +84,13 @@ header h1 {
 
 header p {
   margin: 0;
-  max-width: 40em;
+  max-width: 46em;
   color: var(--muted);
+}
+
+header code {
+  font-family: inherit;
+  font-size: 0.95em;
 }
 
 .layout {
@@ -272,7 +277,10 @@ button {
 }
 
 .option span {
+  max-width: 100%;
   font-size: 14px;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .option[aria-pressed="true"] {
