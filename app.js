@@ -1,5 +1,6 @@
 // Layers use the same 549×549 frame as assets/base.png.
 // Drop SVG, PNG, or JPG into assets/頭飾, assets/服飾, or assets/裝飾.
+// The same folders inside the shared Google Drive library are listed too.
 // The button label is the filename. 名稱.back.png is painted behind the ginseng;
 // 名稱.front.png is painted on top. A file without .back/.front is painted on top.
 
@@ -77,23 +78,183 @@ async function listFiles(folder) {
   return listFilesFromGitHub(folder);
 }
 
-function itemsFromFiles(folder, files) {
+function collectItems(entries) {
   const groups = new Map();
-  for (const file of files) {
-    const parsed = parseFile(file);
+  for (const entry of entries) {
+    const parsed = parseFile(entry.name);
     if (!parsed) continue;
     const name = `${parsed.stem}.${parsed.ext}`;
     if (!groups.has(name)) groups.set(name, { id: name, name, back: null, front: null });
-    groups.get(name)[parsed.layer] = fileUrl(folder, file);
+    groups.get(name)[parsed.layer] = entry.url;
   }
-  const items = [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+  return [...groups.values()];
+}
+
+function catalogItems(localFiles, folder, driveFiles) {
+  const local = collectItems(localFiles.map((name) => ({ name, url: fileUrl(folder, name) })));
+  const seen = new Set(local.map((item) => item.id));
+  const remote = collectItems(
+    driveFiles
+      .filter((file) => file && parseFile(file.name) && !seen.has(`${parseFile(file.name).stem}.${parseFile(file.name).ext}`))
+      .map((file) => ({ name: file.name, url: `drive:${file.id}` })),
+  );
+  const items = [...local, ...remote].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
   return [{ id: "none", name: "無" }, ...items];
 }
 
+const DRIVE_KEY = "ginseng_drive";
+let driveConfig = { scriptUrl: "", folderUrl: "" };
+const driveFileUrls = new Map();
+
+function allowedScriptUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.hostname === "script.google.com") return true;
+    return url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  } catch (e) {
+    return false;
+  }
+}
+
+function allowedFolderUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && /(^|\.)google\.com$/.test(url.hostname);
+  } catch (e) {
+    return false;
+  }
+}
+
+function savedDriveConfig() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DRIVE_KEY) || "{}");
+    if (saved && typeof saved === "object") return saved;
+  } catch (e) {}
+  return {};
+}
+
+async function readDriveConfig() {
+  let file = {};
+  try {
+    const response = await fetch("drive.json");
+    if (response.ok) {
+      const text = await response.text();
+      if (text.trim().startsWith("{")) file = JSON.parse(text);
+    }
+  } catch (e) {}
+  const saved = savedDriveConfig();
+  return {
+    scriptUrl: String(saved.scriptUrl || file.scriptUrl || "").trim(),
+    folderUrl: String(saved.folderUrl || file.folderUrl || "").trim(),
+  };
+}
+
+function driveJsonp(params) {
+  const url = new URL(driveConfig.scriptUrl);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  const callback = `ginsengDrive_${Math.random().toString(36).slice(2)}`;
+  url.searchParams.set("callback", callback);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timer = window.setTimeout(() => fail(new Error("雲端圖庫沒有回應")), 25000);
+    function finish() {
+      window.clearTimeout(timer);
+      script.remove();
+      try {
+        delete window[callback];
+      } catch (e) {}
+    }
+    function fail(error) {
+      finish();
+      reject(error);
+    }
+    window[callback] = (data) => {
+      finish();
+      resolve(data);
+    };
+    script.onerror = () => fail(new Error("雲端圖庫連不上"));
+    script.src = url.toString();
+    document.head.appendChild(script);
+  });
+}
+
+async function loadDriveLibrary() {
+  driveConfig = await readDriveConfig();
+  const slots = { head: [], clothes: [], decor: [] };
+  if (!driveConfig.scriptUrl) return { configured: false, slots, error: "" };
+  if (!allowedScriptUrl(driveConfig.scriptUrl)) {
+    return { configured: true, slots, error: "網址要是 script.google.com 的網頁應用程式" };
+  }
+  try {
+    const data = await driveJsonp({ action: "list" });
+    if (!data || !data.ok) throw new Error((data && data.error) || "讀不到雲端圖庫");
+    for (const slot of SLOTS) {
+      const files = data.slots && data.slots[SLOT_NAME[slot]];
+      slots[slot] = Array.isArray(files) ? files : [];
+    }
+    if (!allowedFolderUrl(driveConfig.folderUrl) && data.folderId) {
+      driveConfig.folderUrl = `https://drive.google.com/drive/folders/${data.folderId}`;
+    }
+    return { configured: true, slots, error: "" };
+  } catch (error) {
+    return { configured: true, slots, error: error.message || "讀不到雲端圖庫" };
+  }
+}
+
+function setCollapsed(section, collapsed) {
+  section.classList.toggle("is-collapsed", collapsed);
+  const button = section.querySelector(".credits-toggle");
+  if (!button) return;
+  button.textContent = collapsed ? "展開" : "收合";
+  button.setAttribute("aria-expanded", String(!collapsed));
+}
+
+function renderDrive(result) {
+  const section = document.querySelector("#driveLibrary");
+  const summary = document.querySelector("#driveSummary");
+  const status = document.querySelector("#driveStatus");
+  const add = document.querySelector("#driveAdd");
+  const link = document.querySelector("#driveAddLink");
+  const scriptInput = document.querySelector("#driveScriptUrl");
+  const folderInput = document.querySelector("#driveFolderUrl");
+  if (!section) return;
+  const saved = savedDriveConfig();
+  scriptInput.value = saved.scriptUrl || driveConfig.scriptUrl || "";
+  folderInput.value = saved.folderUrl || (allowedFolderUrl(driveConfig.folderUrl) ? driveConfig.folderUrl : "");
+  add.hidden = true;
+  if (!result.configured) {
+    summary.textContent = "還沒連動。展開後貼上網址，大家就能把圖放進同一個雲端硬碟。";
+    status.textContent = "還沒連動。";
+    setCollapsed(section, false);
+    return;
+  }
+  if (result.error) {
+    summary.textContent = result.error;
+    status.textContent = result.error;
+    setCollapsed(section, false);
+    return;
+  }
+  const total = SLOTS.reduce((sum, slot) => sum + result.slots[slot].length, 0);
+  summary.textContent = `已連動，雲端 ${total} 張。重新整理就看得到新加的圖。`;
+  status.textContent = SLOTS.map((slot) => `${SLOT_NAME[slot]} ${result.slots[slot].length}`).join(" · ");
+  if (allowedFolderUrl(driveConfig.folderUrl)) {
+    add.hidden = false;
+    link.href = driveConfig.folderUrl;
+  }
+  setCollapsed(section, true);
+}
+
 async function loadCatalog() {
+  const drive = await loadDriveLibrary();
+  renderDrive(drive);
   await Promise.all(SLOTS.map(async (slot) => {
-    const files = await listFiles(SLOT_DIR[slot]);
-    CATALOG[slot] = itemsFromFiles(SLOT_DIR[slot], files);
+    let files = [];
+    try {
+      files = await listFiles(SLOT_DIR[slot]);
+    } catch (e) {
+      files = [];
+    }
+    CATALOG[slot] = catalogItems(files, SLOT_DIR[slot], drive.slots[slot]);
   }));
 }
 
@@ -116,13 +277,24 @@ function assetUrls() {
   return urls;
 }
 
+function driveFileUrl(id) {
+  if (!driveFileUrls.has(id)) {
+    driveFileUrls.set(id, driveJsonp({ action: "file", id }).then((data) => {
+      if (!data || !data.ok || !data.base64) throw new Error((data && data.error) || id);
+      return `data:${data.mime || "application/octet-stream"};base64,${data.base64}`;
+    }));
+  }
+  return driveFileUrls.get(id);
+}
+
 function loadImage(src) {
-  return new Promise((resolve, reject) => {
+  const ready = String(src).startsWith("drive:") ? driveFileUrl(src.slice("drive:".length)) : Promise.resolve(src);
+  return ready.then((url) => new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error(src));
-    image.src = src;
-  });
+    image.src = url;
+  }));
 }
 
 function draw(ctx, selection) {
@@ -148,8 +320,9 @@ function draw(ctx, selection) {
 
   for (const [slot, layer] of order) {
     const src = slot === "base" ? BASE : findItem(slot, selection[slot])[layer];
-    if (!src) continue;
-    ctx.drawImage(images.get(src), 0, 0, size, size);
+    const image = src && images.get(src);
+    if (!image) continue;
+    ctx.drawImage(image, 0, 0, size, size);
   }
 }
 
@@ -319,7 +492,13 @@ loadCatalog()
   .then(() => {
     readHash();
     buildPickers();
-    return Promise.all(assetUrls().map(async (src) => images.set(src, await loadImage(src))));
+    return Promise.all(assetUrls().map(async (src) => {
+      try {
+        images.set(src, await loadImage(src));
+      } catch (error) {
+        if (!String(src).startsWith("drive:")) throw error;
+      }
+    }));
   })
   .then(() => {
     paintThumbs();
@@ -364,6 +543,33 @@ function bindCollapse(section) {
 }
 
 for (const section of document.querySelectorAll(".credits")) bindCollapse(section);
+
+const driveForm = document.querySelector("#driveForm");
+driveForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const scriptUrl = document.querySelector("#driveScriptUrl").value.trim();
+  const folderUrl = document.querySelector("#driveFolderUrl").value.trim();
+  const status = document.querySelector("#driveStatus");
+  if (scriptUrl && !allowedScriptUrl(scriptUrl)) {
+    status.textContent = "網址要是 script.google.com 的網頁應用程式";
+    return;
+  }
+  if (folderUrl && !allowedFolderUrl(folderUrl)) {
+    status.textContent = "資料夾連結要是 drive.google.com 的網址";
+    return;
+  }
+  try {
+    if (!scriptUrl && !folderUrl) localStorage.removeItem(DRIVE_KEY);
+    else localStorage.setItem(DRIVE_KEY, JSON.stringify({ scriptUrl, folderUrl }));
+  } catch (e) {}
+  location.reload();
+});
+document.querySelector("#driveClear").addEventListener("click", () => {
+  try {
+    localStorage.removeItem(DRIVE_KEY);
+  } catch (e) {}
+  location.reload();
+});
 
 const pinKey = "ginseng_pinned_version";
 const historyList = document.querySelector("#historyVersionList");
