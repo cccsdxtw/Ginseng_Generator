@@ -223,7 +223,7 @@ function renderDrive(result) {
   folderInput.value = saved.folderUrl || (allowedFolderUrl(driveConfig.folderUrl) ? driveConfig.folderUrl : "");
   add.hidden = true;
   if (!result.configured) {
-    summary.textContent = "還沒連動。展開後貼上網址，大家就能把圖放進同一個雲端硬碟。";
+    summary.textContent = "還沒連動。圖庫只有你能改，別人只能把新圖送到待審。";
     status.textContent = "還沒連動。";
     setCollapsed(section, false);
     return;
@@ -235,7 +235,7 @@ function renderDrive(result) {
     return;
   }
   const total = SLOTS.reduce((sum, slot) => sum + result.slots[slot].length, 0);
-  summary.textContent = `已連動，雲端 ${total} 張。重新整理就看得到新加的圖。`;
+  summary.textContent = `已連動，雲端 ${total} 張。展開可以把新圖送到待審，你搬進資料夾後才會出現。`;
   status.textContent = SLOTS.map((slot) => `${SLOT_NAME[slot]} ${result.slots[slot].length}`).join(" · ");
   if (allowedFolderUrl(driveConfig.folderUrl)) {
     add.hidden = false;
@@ -569,6 +569,120 @@ document.querySelector("#driveClear").addEventListener("click", () => {
     localStorage.removeItem(DRIVE_KEY);
   } catch (e) {}
   location.reload();
+});
+
+const driveFile = document.querySelector("#driveFile");
+const driveFileName = document.querySelector("#driveFileName");
+driveFile.addEventListener("change", () => {
+  const file = driveFile.files && driveFile.files[0];
+  if (file && !driveFileName.dataset.edited) driveFileName.value = file.name;
+});
+driveFileName.addEventListener("input", () => {
+  driveFileName.dataset.edited = driveFileName.value.trim() ? "1" : "";
+});
+
+function cleanUploadName(value) {
+  const name = String(value || "").replace(/\\/g, "/").split("/").pop().trim();
+  if (!name || name.length > 80 || name.includes("..")) return "";
+  return parseFile(name) ? name : "";
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result || "");
+      const comma = text.indexOf(",");
+      resolve(comma >= 0 ? text.slice(comma + 1) : text);
+    };
+    reader.onerror = () => reject(new Error("讀不到這個檔"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function postDrive(fields) {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement("iframe");
+    iframe.name = "ginsengDriveUpload";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.cssText = "position:absolute;width:0;height:0;border:0;";
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = driveConfig.scriptUrl;
+    form.target = iframe.name;
+    form.acceptCharset = "UTF-8";
+    form.style.display = "none";
+    for (const [key, value] of Object.entries(fields)) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = key;
+      input.value = value;
+      form.append(input);
+    }
+    const timer = window.setTimeout(() => finish(new Error("雲端沒有回應")), 30000);
+    let settled = false;
+    function onMessage(event) {
+      const data = event.data;
+      if (!data || data.source !== "ginseng-drive") return;
+      finish(null, data);
+    }
+    function finish(error, data) {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      iframe.remove();
+      form.remove();
+      if (error) reject(error);
+      else if (!data.ok) reject(new Error(data.error || "沒有送出"));
+      else resolve(data);
+    }
+    window.addEventListener("message", onMessage);
+    document.body.append(iframe, form);
+    form.submit();
+  });
+}
+
+document.querySelector("#driveUploadForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = document.querySelector("#driveUploadStatus");
+  const button = document.querySelector("#driveUploadBtn");
+  const file = driveFile.files && driveFile.files[0];
+  const name = cleanUploadName(driveFileName.value);
+  if (!driveConfig.scriptUrl || !allowedScriptUrl(driveConfig.scriptUrl)) {
+    status.textContent = "還沒連動雲端圖庫";
+    return;
+  }
+  if (!file) {
+    status.textContent = "先選一張圖";
+    return;
+  }
+  if (!name) {
+    status.textContent = "檔名只能是圖片，例如 花冠.png 或 披風.back.png";
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    status.textContent = "檔案請小於 2MB";
+    return;
+  }
+  button.disabled = true;
+  status.textContent = "送出中…";
+  try {
+    const data = await postDrive({
+      action: "upload",
+      slot: document.querySelector("#driveSlot").value,
+      name,
+      data: await fileToBase64(file),
+    });
+    status.textContent = data.message || "已送到待審。";
+    driveFile.value = "";
+    driveFileName.value = "";
+    delete driveFileName.dataset.edited;
+  } catch (error) {
+    status.textContent = error.message || "沒有送出";
+  } finally {
+    button.disabled = false;
+  }
 });
 
 const pinKey = "ginseng_pinned_version";

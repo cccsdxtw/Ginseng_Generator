@@ -596,7 +596,8 @@ button {
   font-weight: 700;
 }
 
-.drive-form input {
+.drive-form input,
+.drive-form select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--line);
