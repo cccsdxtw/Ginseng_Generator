@@ -1,12 +1,10 @@
 // Layers use the same 549×549 frame as assets/base.png.
-// Drop SVG, PNG, or JPG into assets/頭飾, assets/服飾, or assets/裝飾.
-// The same folders inside the shared Google Drive library are listed too.
+// Headwear, clothes, and decorations come from the shared Google Drive library.
 // The button label is the filename. 名稱.back.png is painted behind the ginseng;
 // 名稱.front.png is painted on top. A file without .back/.front is painted on top.
 
 const SLOTS = ["head", "clothes", "decor"];
 const SLOT_NAME = { head: "頭飾", clothes: "服飾", decor: "裝飾" };
-const SLOT_DIR = { head: "assets/頭飾", clothes: "assets/服飾", decor: "assets/裝飾" };
 const BASE = "assets/base.png";
 const CATALOG = { head: [], clothes: [], decor: [] };
 const LAYER_RE = /^(.*)\.(back|front)\.(svg|png|jpe?g)$/i;
@@ -40,44 +38,6 @@ const randomAllButton = document.querySelector("#random-all");
 const clearButton = document.querySelector("#clear");
 const downloadButton = document.querySelector("#download");
 
-function fileUrl(folder, filename) {
-  return `${folder}/${encodeURIComponent(filename)}`;
-}
-
-function filesFromListing(html) {
-  const found = new Set();
-  for (const match of html.matchAll(/href="([^"]+)"/gi)) {
-    let href = match[1].split("?")[0].split("#")[0];
-    try {
-      href = decodeURIComponent(href);
-    } catch (e) {}
-    const name = href.split("/").filter(Boolean).pop();
-    if (!name || name === ".." || href.endsWith("/")) continue;
-    if (parseFile(name)) found.add(name);
-  }
-  return [...found];
-}
-
-async function listFilesFromGitHub(folder) {
-  const path = folder.split("/").map((part) => encodeURIComponent(part)).join("/");
-  const response = await fetch(`https://api.github.com/repos/cccsdxtw/Ginseng_Generator/contents/${path}?ref=main`);
-  if (!response.ok) throw new Error(folder);
-  const entries = await response.json();
-  if (!Array.isArray(entries)) throw new Error(folder);
-  return entries.filter((entry) => entry.type === "file" && parseFile(entry.name)).map((entry) => entry.name);
-}
-
-async function listFiles(folder) {
-  try {
-    const response = await fetch(`${folder}/`);
-    if (response.ok) {
-      const html = await response.text();
-      if (/Directory listing|Index of/i.test(html)) return filesFromListing(html);
-    }
-  } catch (e) {}
-  return listFilesFromGitHub(folder);
-}
-
 function collectItems(entries) {
   const groups = new Map();
   for (const entry of entries) {
@@ -90,15 +50,12 @@ function collectItems(entries) {
   return [...groups.values()];
 }
 
-function catalogItems(localFiles, folder, driveFiles) {
-  const local = collectItems(localFiles.map((name) => ({ name, url: fileUrl(folder, name) })));
-  const seen = new Set(local.map((item) => item.id));
-  const remote = collectItems(
-    driveFiles
-      .filter((file) => file && parseFile(file.name) && !seen.has(`${parseFile(file.name).stem}.${parseFile(file.name).ext}`))
+function catalogItems(driveFiles) {
+  const items = collectItems(
+    (driveFiles || [])
+      .filter((file) => file && parseFile(file.name))
       .map((file) => ({ name: file.name, url: `drive:${file.id}` })),
-  );
-  const items = [...local, ...remote].sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
+  ).sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
   return [{ id: "none", name: "無" }, ...items];
 }
 
@@ -232,15 +189,8 @@ function renderDrive(result) {
 async function loadCatalog() {
   const drive = await loadDriveLibrary();
   renderDrive(drive);
-  await Promise.all(SLOTS.map(async (slot) => {
-    let files = [];
-    try {
-      files = await listFiles(SLOT_DIR[slot]);
-    } catch (e) {
-      files = [];
-    }
-    CATALOG[slot] = catalogItems(files, SLOT_DIR[slot], drive.slots[slot]);
-  }));
+  if (!drive.configured || drive.error) throw new Error(drive.error || "雲端圖庫還沒接上");
+  for (const slot of SLOTS) CATALOG[slot] = catalogItems(drive.slots[slot]);
 }
 
 function findItem(slot, id) {
@@ -491,7 +441,7 @@ loadCatalog()
     enableControls();
   })
   .catch(() => {
-    combo.textContent = "圖沒有載入。請用靜態伺服器打開這個資料夾，再重新整理。";
+    combo.textContent = "雲端圖庫沒有載入。請稍後重新整理。";
   });
 
 const themeKey = "ginseng_theme";

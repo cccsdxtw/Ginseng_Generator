@@ -1,7 +1,8 @@
 // 人蔘產生器的雲端圖庫。
 // 資料夾不要開成「知道連結的使用者可以編輯」。只留你自己能改、能刪。
 // 別人從網頁送圖，只會進到「待審」，不能改你已經放好的裝備。
-// 你看過之後，把檔案從「待審」拖進「頭飾」「服飾」或「裝飾」，大家才看得到。
+// 你看過之後，在編輯器選函式 publishReviewed，按執行。
+// 它會把待審裡還沒有同名的圖搬進頭飾、服飾、裝飾，不會覆蓋已有的檔。
 //
 // 1. 在 Google 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」。
 // 2. 裡面再建三個資料夾：頭飾、服飾、裝飾。不用先建「待審」，程式會自己建。
@@ -181,4 +182,33 @@ function receiveUpload(params) {
   if (folderHas(review, name)) throw new Error("待審裡已經有這個檔名");
   review.createFile(Utilities.newBlob(bytes, mimeForName(name), name));
   return { ok: true, message: "已送到待審。作者把它搬進「" + slot + "」之後，大家才看得到。" };
+}
+
+function publishReviewed() {
+  var root = libraryFolder();
+  var reviewFolders = root.getFoldersByName("待審");
+  if (!reviewFolders.hasNext()) return { ok: true, moved: [], skipped: [] };
+  var reviewRoot = reviewFolders.next();
+  var moved = [];
+  var skipped = [];
+  SLOT_NAMES.forEach(function (slotName) {
+    var fromFolders = reviewRoot.getFoldersByName(slotName);
+    if (!fromFolders.hasNext()) return;
+    var from = fromFolders.next();
+    var live = ensureFolder(root, slotName);
+    var pending = [];
+    var files = from.getFiles();
+    while (files.hasNext()) pending.push(files.next());
+    pending.forEach(function (file) {
+      var name = file.getName();
+      if (!isPicture(name)) return;
+      if (folderHas(live, name)) {
+        skipped.push(slotName + "/" + name);
+        return;
+      }
+      file.moveTo(live);
+      moved.push(slotName + "/" + name);
+    });
+  });
+  return { ok: true, moved: moved, skipped: skipped };
 }
