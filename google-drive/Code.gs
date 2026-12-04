@@ -1,10 +1,15 @@
 // 人蔘產生器的雲端圖庫。
+// 資料夾不要開成「知道連結的使用者可以編輯」。只留你自己能改、能刪。
+// 別人從網頁送圖，只會進到「待審」，不能改你已經放好的裝備。
+// 你看過之後，把檔案從「待審」拖進「頭飾」「服飾」或「裝飾」，大家才看得到。
+//
 // 1. 在 Google 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」。
-// 2. 裡面再建三個資料夾：頭飾、服飾、裝飾。
-// 3. 共用「人蔘圖庫」：知道連結的使用者可以編輯。這樣大家才能把圖放進去。
+// 2. 裡面再建三個資料夾：頭飾、服飾、裝飾。不用先建「待審」，程式會自己建。
+// 3. 共用維持「限制」，不要給別人編輯權限。
 // 4. 打開 https://script.google.com ，新增專案，把這整份貼上，取代原本的程式。
 // 5. 部署 → 新增部署 → 類型選「網頁應用程式」。
 //    執行身分選「我」，存取權選「所有人」。
+//    如果已經部署過舊版，要再部署一次新版本，網頁才會換成這份。
 // 6. 第一次執行會要求允許讀取雲端硬碟，按允許。
 // 7. 把部署後的網址貼回人蔘產生器的「雲端圖庫」。
 //
@@ -19,6 +24,7 @@ function doGet(e) {
   if (!callback) callback = "callback";
   var payload;
   try {
+    if (params.action === "upload") throw new Error("送圖請用網頁上的按鈕");
     payload = params.action === "file" ? readFile(params.id) : listLibrary();
   } catch (err) {
     payload = { ok: false, error: String((err && err.message) || err) };
@@ -26,6 +32,22 @@ function doGet(e) {
   return ContentService.createTextOutput(callback + "(" + JSON.stringify(payload) + ");").setMimeType(
     ContentService.MimeType.JAVASCRIPT
   );
+}
+
+function doPost(e) {
+  var params = (e && e.parameter) || {};
+  var payload;
+  try {
+    payload = receiveUpload(params);
+  } catch (err) {
+    payload = { ok: false, error: String((err && err.message) || err) };
+  }
+  payload.source = "ginseng-drive";
+  var html =
+    "<!doctype html><meta charset=\"utf-8\"><script>parent.postMessage(" +
+    JSON.stringify(payload) +
+    ', "*");</script>';
+  return HtmlService.createHtmlOutput(html).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
 function libraryFolder() {
@@ -95,8 +117,62 @@ function isPicture(name) {
 function mimeFor(name, blob) {
   var type = blob.getContentType() || "";
   if (type.indexOf("image/") === 0) return type;
+  return mimeForName(name) || type || "application/octet-stream";
+}
+
+function mimeForName(name) {
   if (/\.svg$/i.test(name)) return "image/svg+xml";
   if (/\.png$/i.test(name)) return "image/png";
   if (/\.jpe?g$/i.test(name)) return "image/jpeg";
-  return type || "application/octet-stream";
+  return "";
+}
+
+function cleanName(value) {
+  var name = String(value || "").replace(/\\/g, "/").split("/").pop().replace(/^\s+|\s+$/g, "");
+  if (!name || name.length > 80 || name.indexOf("..") !== -1) return "";
+  if (!/^[^\s:*?"<>|]+$/.test(name)) return "";
+  if (!isPicture(name)) return "";
+  return name;
+}
+
+function ensureFolder(parent, name) {
+  var folders = parent.getFoldersByName(name);
+  return folders.hasNext() ? folders.next() : parent.createFolder(name);
+}
+
+function folderHas(folder, name) {
+  if (!folder) return false;
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    if (files.next().getName() === name) return true;
+  }
+  return false;
+}
+
+function receiveUpload(params) {
+  var cache = CacheService.getScriptCache();
+  var count = Number(cache.get("ginseng_uploads") || "0") + 1;
+  if (count > 30) throw new Error("送太多次了，請稍後再試");
+  cache.put("ginseng_uploads", String(count), 600);
+
+  var slot = String((params && params.slot) || "");
+  if (SLOT_NAMES.indexOf(slot) === -1) throw new Error("請選擇頭飾、服飾或裝飾");
+  var name = cleanName(params && params.name);
+  if (!name) throw new Error("檔名只能是圖片，例如 花冠.png 或 披風.back.png");
+  var bytes;
+  try {
+    bytes = Utilities.base64Decode(String((params && params.data) || ""));
+  } catch (err) {
+    throw new Error("檔案讀不到");
+  }
+  if (!bytes || !bytes.length) throw new Error("檔案是空的");
+  if (bytes.length > 2 * 1024 * 1024) throw new Error("檔案請小於 2MB");
+
+  var root = libraryFolder();
+  var live = slotFolder(root, slot);
+  if (folderHas(live, name)) throw new Error("圖庫裡已經有這個檔名，不能覆蓋");
+  var review = ensureFolder(ensureFolder(root, "待審"), slot);
+  if (folderHas(review, name)) throw new Error("待審裡已經有這個檔名");
+  review.createFile(Utilities.newBlob(bytes, mimeForName(name), name));
+  return { ok: true, message: "已送到待審。作者把它搬進「" + slot + "」之後，大家才看得到。" };
 }
