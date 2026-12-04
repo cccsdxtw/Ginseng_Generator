@@ -102,6 +102,21 @@
       </div>
     </section>
   </div>
+  <div class="apply-dock" role="region" aria-label="確定與版本更新">
+    <div class="apply-dock-inner">
+      <div class="apply-dock-left">
+        <div class="version-controls" role="group" aria-label="版本更新">
+          <label>
+            <input type="checkbox" id="autoUpdateCheck" checked />
+            自動更新
+          </label>
+          <button type="button" id="checkUpdateBtn">檢查更新</button>
+        </div>
+        <p class="apply-status" id="versionStatus">本機 v1.0.0</p>
+      </div>
+      <button type="button" id="applyBtn">確定</button>
+    </div>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

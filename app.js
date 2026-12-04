@@ -298,10 +298,10 @@ function renderHistory() {
       pinned = item.tag;
       try {
         localStorage.setItem(pinKey, item.tag);
-        localStorage.setItem("ginseng_auto_update", "off");
       } catch (e) {}
       renderHistory();
-      historyStatus.textContent = `已選擇 ${item.tag}。這一頁沒有安裝包可以覆蓋，自動更新保持關閉。`;
+      historyStatus.textContent = `已選擇 ${item.tag}，自動更新已關。`;
+      setAutoUpdate(false);
     });
     li.append(button);
     historyList.append(li);
@@ -309,3 +309,90 @@ function renderHistory() {
 }
 
 renderHistory();
+
+const APP_VERSION = "v1.0.0";
+const autoUpdateKey = "ginseng_auto_update";
+const RELEASES_API = "https://api.github.com/repos/cccsdxtw/Ginseng_Generator/releases?per_page=20";
+const autoUpdateCheck = document.querySelector("#autoUpdateCheck");
+const checkUpdateBtn = document.querySelector("#checkUpdateBtn");
+const versionStatus = document.querySelector("#versionStatus");
+const applyBtn = document.querySelector("#applyBtn");
+let applyTimer = 0;
+let checking = false;
+
+function parseVer(tag) {
+  const match = String(tag || "").trim().replace(/^v/i, "").match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function cmpVer(a, b) {
+  for (let i = 0; i < 3; i += 1) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
+}
+
+function renderVersionStatus(text, kind) {
+  versionStatus.textContent = text;
+  versionStatus.classList.toggle("is-ok", kind === "ok");
+  versionStatus.classList.toggle("is-warn", kind === "warn");
+}
+
+function autoUpdateSavedOn() {
+  let saved = "1";
+  try {
+    saved = localStorage.getItem(autoUpdateKey) ?? "1";
+  } catch (e) {}
+  return saved !== "0" && saved !== "off";
+}
+
+function setAutoUpdate(on) {
+  autoUpdateCheck.checked = on;
+  try {
+    localStorage.setItem(autoUpdateKey, on ? "1" : "0");
+  } catch (e) {}
+  if (!on) renderVersionStatus(`本機 ${APP_VERSION} · 自動更新已關，仍可按「檢查更新」`);
+}
+
+async function checkLatestVersion() {
+  if (checking) return;
+  checking = true;
+  checkUpdateBtn.disabled = true;
+  renderVersionStatus("檢查中…");
+  try {
+    const response = await fetch(RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const data = await response.json();
+    const local = parseVer(APP_VERSION);
+    const newer = (Array.isArray(data) ? data : []).find((release) => {
+      if (!release || release.draft || release.prerelease) return false;
+      const remote = parseVer(release.tag_name);
+      return remote && local && cmpVer(remote, local) > 0;
+    });
+    if (newer) renderVersionStatus(`有新版本 ${newer.tag_name}`, "warn");
+    else renderVersionStatus(`已跟上最新 ${APP_VERSION}`, "ok");
+  } catch (e) {
+    renderVersionStatus(`本機 ${APP_VERSION} · 檢查失敗（可稍後再試）`, "warn");
+  } finally {
+    checking = false;
+    checkUpdateBtn.disabled = false;
+  }
+}
+
+setAutoUpdate(autoUpdateSavedOn());
+if (autoUpdateCheck.checked) checkLatestVersion();
+autoUpdateCheck.addEventListener("change", () => {
+  setAutoUpdate(autoUpdateCheck.checked);
+  if (autoUpdateCheck.checked) checkLatestVersion();
+});
+checkUpdateBtn.addEventListener("click", () => checkLatestVersion());
+applyBtn.addEventListener("click", () => {
+  clearTimeout(applyTimer);
+  applyBtn.textContent = "已確認";
+  applyTimer = setTimeout(() => {
+    applyBtn.textContent = "確定";
+  }, 1200);
+});
