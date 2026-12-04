@@ -481,6 +481,21 @@ function setAutoUpdate(on) {
   if (!on) renderVersionStatus(`本機 ${APP_VERSION} · 自動更新已關，仍可按「檢查更新」`);
 }
 
+function newestRelease(data, local) {
+  let best = null;
+  let bestVer = null;
+  for (const release of Array.isArray(data) ? data : []) {
+    if (!release || release.draft || release.prerelease) continue;
+    const remote = parseVer(release.tag_name);
+    if (!remote || !local || cmpVer(remote, local) <= 0) continue;
+    if (!bestVer || cmpVer(remote, bestVer) > 0) {
+      best = release;
+      bestVer = remote;
+    }
+  }
+  return best;
+}
+
 async function checkLatestVersion() {
   if (checking) return;
   checking = true;
@@ -491,17 +506,17 @@ async function checkLatestVersion() {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) throw new Error(String(response.status));
-    const data = await response.json();
-    const local = parseVer(APP_VERSION);
-    const newer = (Array.isArray(data) ? data : []).find((release) => {
-      if (!release || release.draft || release.prerelease) return false;
-      const remote = parseVer(release.tag_name);
-      return remote && local && cmpVer(remote, local) > 0;
-    });
-    if (newer) renderVersionStatus(`有新版本 ${newer.tag_name}`, "warn");
-    else renderVersionStatus(`已跟上最新 ${APP_VERSION}`, "ok");
+    const newer = newestRelease(await response.json(), parseVer(pageVersion()));
+    if (newer) {
+      renderVersionStatus(`有新版本 ${newer.tag_name} · 直接覆蓋並重開`, "warn");
+      window.setTimeout(() => {
+        location.href = versionHref(newer.tag_name);
+      }, 400);
+      return;
+    }
+    renderVersionStatus(`已跟上最新 ${pageVersion()}`, "ok");
   } catch (e) {
-    renderVersionStatus(`本機 ${APP_VERSION} · 檢查失敗（可稍後再試）`, "warn");
+    renderVersionStatus(`本機 ${pageVersion()} · 檢查失敗（可稍後再試）`, "warn");
   } finally {
     checking = false;
     checkUpdateBtn.disabled = false;
