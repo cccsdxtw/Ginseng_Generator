@@ -43,10 +43,7 @@ function fileUrl(folder, filename) {
   return `${folder}/${encodeURIComponent(filename)}`;
 }
 
-async function listFiles(folder) {
-  const response = await fetch(`${folder}/`);
-  if (!response.ok) throw new Error(folder);
-  const html = await response.text();
+function filesFromListing(html) {
   const found = new Set();
   for (const match of html.matchAll(/href="([^"]+)"/gi)) {
     let href = match[1].split("?")[0].split("#")[0];
@@ -58,6 +55,26 @@ async function listFiles(folder) {
     if (parseFile(name)) found.add(name);
   }
   return [...found];
+}
+
+async function listFilesFromGitHub(folder) {
+  const path = folder.split("/").map((part) => encodeURIComponent(part)).join("/");
+  const response = await fetch(`https://api.github.com/repos/cccsdxtw/Ginseng_Generator/contents/${path}?ref=main`);
+  if (!response.ok) throw new Error(folder);
+  const entries = await response.json();
+  if (!Array.isArray(entries)) throw new Error(folder);
+  return entries.filter((entry) => entry.type === "file" && parseFile(entry.name)).map((entry) => entry.name);
+}
+
+async function listFiles(folder) {
+  try {
+    const response = await fetch(`${folder}/`);
+    if (response.ok) {
+      const html = await response.text();
+      if (/Directory listing|Index of/i.test(html)) return filesFromListing(html);
+    }
+  } catch (e) {}
+  return listFilesFromGitHub(folder);
 }
 
 function itemsFromFiles(folder, files) {
