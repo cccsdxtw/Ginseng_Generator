@@ -33,7 +33,15 @@ const CATALOG = {
   ],
 };
 
-const state = { head: "none", clothes: "none", decor: "none" };
+const BG_COLOR = {
+  white: "#ffffff",
+  black: "#000000",
+  green: "#2f9e44",
+  clear: null,
+};
+const BG_NAME = { white: "白", black: "黑", green: "綠", clear: "透明" };
+
+const state = { head: "none", clothes: "none", decor: "none", bg: "white" };
 const images = new Map();
 
 const preview = document.querySelector("#preview");
@@ -76,8 +84,12 @@ function draw(ctx, selection) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, size, size);
+  ctx.clearRect(0, 0, size, size);
+  const background = BG_COLOR[state.bg];
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, size, size);
+  }
 
   const order = [
     ["clothes", "back"],
@@ -109,8 +121,12 @@ function paintPreview() {
       button.setAttribute("aria-pressed", String(button.dataset.id === state[slot]));
     }
   }
+  for (const button of document.querySelectorAll(".bg-option")) {
+    button.setAttribute("aria-pressed", String(button.dataset.bg === state.bg));
+  }
   const params = new URLSearchParams();
   for (const slot of SLOTS) params.set(slot, state[slot]);
+  params.set("bg", state.bg);
   history.replaceState(null, "", `#${params.toString()}`);
 }
 
@@ -120,6 +136,7 @@ function readHash() {
     const id = params.get(slot);
     if (id && findItem(slot, id)) state[slot] = id;
   }
+  if (BG_COLOR[params.get("bg")] !== undefined) state.bg = params.get("bg");
 }
 
 function pickRandom(slot, allowNone) {
@@ -204,7 +221,7 @@ function download() {
   draw(out.getContext("2d"), state);
   const link = document.createElement("a");
   const names = SLOTS.map((slot) => current(slot).name);
-  link.download = `人蔘-${names.join("-")}.png`;
+  link.download = `人蔘-${names.join("-")}-${BG_NAME[state.bg]}.png`;
   link.href = out.toDataURL("image/png");
   link.click();
 }
@@ -222,6 +239,14 @@ clearButton.addEventListener("click", () => {
   paintPreview();
 });
 downloadButton.addEventListener("click", download);
+
+for (const button of document.querySelectorAll(".bg-option")) {
+  button.addEventListener("click", () => {
+    state.bg = button.dataset.bg;
+    paintThumbs();
+    paintPreview();
+  });
+}
 
 Promise.all(assetUrls().map(async (src) => images.set(src, await loadImage(src))))
   .then(() => {
