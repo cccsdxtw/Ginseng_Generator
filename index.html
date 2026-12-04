@@ -53,7 +53,7 @@
       </div>
       <div class="credits-body" id="driveLibraryBody">
         <p class="drive-status" id="driveStatus">還沒連動。</p>
-        <p class="drive-hint">別人不能刪、也不能蓋掉你的裝備。新圖先到「待審」，你拖進頭飾、服飾或裝飾才會出現。<code>名稱.back.png</code> 會畫在人蔘後面。</p>
+        <p class="drive-hint">新圖會進到待審，作者放進頭飾、服飾或裝飾之後才會出現。不能刪掉或蓋掉已經在圖庫裡的裝備。<code>名稱.back.png</code> 會畫在人蔘後面。</p>
         <form class="drive-form" id="driveUploadForm">
           <label>放到哪裡
             <select id="driveSlot">
@@ -72,23 +72,6 @@
             <button type="submit" id="driveUploadBtn">送到待審</button>
           </div>
           <p class="drive-status" id="driveUploadStatus"></p>
-        </form>
-        <ol class="drive-steps">
-          <li>在 Google 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」。裡面再建 <code>頭飾</code>、<code>服飾</code>、<code>裝飾</code>。共用維持「限制」，不要開成可以編輯。</li>
-          <li>打開 <a href="google-drive/Code.gs" target="_blank" rel="noopener">這支程式</a>，整份貼到 <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Apps Script</a>。部署成網頁應用程式：執行身分選「我」，存取權選「所有人」。已經部署過的話，要再部署一次新版本。</li>
-          <li>把部署網址貼到下面。要讓每個人都連同一份，再把網址寫進 <code>drive.json</code>。</li>
-        </ol>
-        <form class="drive-form" id="driveForm">
-          <label>網頁應用程式網址
-            <input id="driveScriptUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" />
-          </label>
-          <label>資料夾連結
-            <input id="driveFolderUrl" type="url" inputmode="url" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off" />
-          </label>
-          <div class="drive-actions">
-            <button type="submit">連動這台電腦</button>
-            <button type="button" id="driveClear" class="secondary">改回網站上的設定</button>
-          </div>
         </form>
       </div>
     </section>

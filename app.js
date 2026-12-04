@@ -102,7 +102,6 @@ function catalogItems(localFiles, folder, driveFiles) {
   return [{ id: "none", name: "無" }, ...items];
 }
 
-const DRIVE_KEY = "ginseng_drive";
 let driveConfig = { scriptUrl: "", folderUrl: "" };
 const driveFileUrls = new Map();
 
@@ -125,14 +124,6 @@ function allowedFolderUrl(value) {
   }
 }
 
-function savedDriveConfig() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(DRIVE_KEY) || "{}");
-    if (saved && typeof saved === "object") return saved;
-  } catch (e) {}
-  return {};
-}
-
 async function readDriveConfig() {
   let file = {};
   try {
@@ -142,10 +133,9 @@ async function readDriveConfig() {
       if (text.trim().startsWith("{")) file = JSON.parse(text);
     }
   } catch (e) {}
-  const saved = savedDriveConfig();
   return {
-    scriptUrl: String(saved.scriptUrl || file.scriptUrl || "").trim(),
-    folderUrl: String(saved.folderUrl || file.folderUrl || "").trim(),
+    scriptUrl: String(file.scriptUrl || "").trim(),
+    folderUrl: String(file.folderUrl || "").trim(),
   };
 }
 
@@ -215,12 +205,7 @@ function renderDrive(result) {
   const status = document.querySelector("#driveStatus");
   const add = document.querySelector("#driveAdd");
   const link = document.querySelector("#driveAddLink");
-  const scriptInput = document.querySelector("#driveScriptUrl");
-  const folderInput = document.querySelector("#driveFolderUrl");
   if (!section) return;
-  const saved = savedDriveConfig();
-  scriptInput.value = saved.scriptUrl || driveConfig.scriptUrl || "";
-  folderInput.value = saved.folderUrl || (allowedFolderUrl(driveConfig.folderUrl) ? driveConfig.folderUrl : "");
   add.hidden = true;
   if (!result.configured) {
     summary.textContent = "還沒連動。圖庫只有你能改，別人只能把新圖送到待審。";
@@ -235,7 +220,7 @@ function renderDrive(result) {
     return;
   }
   const total = SLOTS.reduce((sum, slot) => sum + result.slots[slot].length, 0);
-  summary.textContent = `已連動，雲端 ${total} 張。展開可以把新圖送到待審，你搬進資料夾後才會出現。`;
+  summary.textContent = `已連動，雲端 ${total} 張。新圖先送到待審，作者放進圖庫後才會出現。`;
   status.textContent = SLOTS.map((slot) => `${SLOT_NAME[slot]} ${result.slots[slot].length}`).join(" · ");
   if (allowedFolderUrl(driveConfig.folderUrl)) {
     add.hidden = false;
@@ -544,33 +529,6 @@ function bindCollapse(section) {
 
 for (const section of document.querySelectorAll(".credits")) bindCollapse(section);
 
-const driveForm = document.querySelector("#driveForm");
-driveForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const scriptUrl = document.querySelector("#driveScriptUrl").value.trim();
-  const folderUrl = document.querySelector("#driveFolderUrl").value.trim();
-  const status = document.querySelector("#driveStatus");
-  if (scriptUrl && !allowedScriptUrl(scriptUrl)) {
-    status.textContent = "網址要是 script.google.com 的網頁應用程式";
-    return;
-  }
-  if (folderUrl && !allowedFolderUrl(folderUrl)) {
-    status.textContent = "資料夾連結要是 drive.google.com 的網址";
-    return;
-  }
-  try {
-    if (!scriptUrl && !folderUrl) localStorage.removeItem(DRIVE_KEY);
-    else localStorage.setItem(DRIVE_KEY, JSON.stringify({ scriptUrl, folderUrl }));
-  } catch (e) {}
-  location.reload();
-});
-document.querySelector("#driveClear").addEventListener("click", () => {
-  try {
-    localStorage.removeItem(DRIVE_KEY);
-  } catch (e) {}
-  location.reload();
-});
-
 const driveFile = document.querySelector("#driveFile");
 const driveFileName = document.querySelector("#driveFileName");
 driveFile.addEventListener("change", () => {
@@ -582,8 +540,8 @@ driveFileName.addEventListener("input", () => {
 });
 
 function cleanUploadName(value) {
-  const name = String(value || "").replace(/\\/g, "/").split("/").pop().trim();
-  if (!name || name.length > 80 || name.includes("..")) return "";
+  const name = String(value || "").replace(/\\/g, "/").split("/").pop().trim().replace(/\s+/g, " ");
+  if (!name || name.length > 80 || name.includes("..") || /[\\/:*?"<>|]/.test(name)) return "";
   return parseFile(name) ? name : "";
 }
 
