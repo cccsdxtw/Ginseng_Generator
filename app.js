@@ -667,7 +667,7 @@ function renderHistory() {
   }
 }
 
-const APP_VERSION = "v1.2.0";
+const APP_VERSION = "v2.0.0";
 const autoUpdateKey = "ginseng_auto_update";
 const RELEASES_API = "https://api.github.com/repos/cccsdxtw/Ginseng_Generator/releases?per_page=20";
 

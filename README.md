@@ -18,7 +18,7 @@ python3 -m http.server
 
 直接點開檔案的話，瀏覽器讀不到資料夾，裝備會是空的。
 
-也可以從 [Releases](https://github.com/cccsdxtw/Ginseng_Generator/releases) 下載 `Ginseng_Generator-v1.2.0.zip`，解壓後用同樣的方式打開。
+也可以從 [Releases](https://github.com/cccsdxtw/Ginseng_Generator/releases) 下載 `Ginseng_Generator-v2.0.0.zip`，解壓後用同樣的方式打開。
 
 ## 怎麼配
 
@@ -76,7 +76,7 @@ JPG 沒有透明，整張會蓋住人蔘。想留出人蔘，用 SVG 或 PNG。
 - 右上角可以切換黑夜模式，這台電腦會記住
 - 製作名單 / 感恩專區
 - 歷史版本：點一版會把自動更新關掉。這一頁沒有安裝包，不會自己覆蓋檔案
-- 最下面可以對 GitHub Releases 檢查更新。這一版是 v1.2.0
+- 最下面可以對 GitHub Releases 檢查更新。這一版是 v2.0.0
 
 ## 版號
 
