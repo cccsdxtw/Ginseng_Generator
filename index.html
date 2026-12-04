@@ -20,7 +20,7 @@
         <h1>人蔘產生器</h1>
         <button type="button" id="themeToggle" aria-pressed="false">黑夜模式</button>
       </div>
-      <p>用這張人蔘當底，配上頭飾、服飾、裝飾。可以自己選，也可以隨機。產出的圖是 400×400，沒有字，也沒有外框。新圖放進 <code>assets/頭飾</code>、<code>assets/服飾</code>、<code>assets/裝飾</code>，也可以從雲端圖庫送到待審。支援 SVG、PNG、JPG，按鈕直接顯示檔名。檔名寫成 <code>名稱.back.svg</code> 會畫在人蔘後面。</p>
+      <p>用這張人蔘當底，配上頭飾、服飾、裝飾。可以自己選，也可以隨機。產出的圖是 400×400，沒有字，也沒有外框。裝備都從雲端圖庫來。新圖用下面的表單送到待審，作者放進圖庫後才會出現。支援 SVG、PNG、JPG，按鈕直接顯示檔名。檔名寫成 <code>名稱.back.svg</code> 會畫在人蔘後面。</p>
     </header>
     <div class="layout">
       <section class="stage" aria-label="產生結果">
@@ -46,14 +46,14 @@
       <div class="credits-head">
         <div>
           <h2>雲端圖庫</h2>
-          <p id="driveSummary">別人只能送新圖到待審。圖庫只有你能改，搬進資料夾之後大家才看得到。</p>
-          <p id="driveAdd" hidden><a class="drive-link" id="driveAddLink" target="_blank" rel="noopener">打開圖庫，整理待審</a></p>
+          <p id="driveSummary">別人只能把新圖送到待審。待審資料夾的名字是「待審-頭飾」，和正式的「頭飾」分得開。</p>
+          <p id="driveAdd" hidden><a class="drive-link" id="driveAddLink" target="_blank" rel="noopener">打開圖庫</a></p>
         </div>
         <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="driveLibraryBody">展開</button>
       </div>
       <div class="credits-body" id="driveLibraryBody">
         <p class="drive-status" id="driveStatus">還沒連動。</p>
-        <p class="drive-hint">新圖會進到待審，作者放進頭飾、服飾或裝飾之後才會出現。不能刪掉或蓋掉已經在圖庫裡的裝備。<code>名稱.back.png</code> 會畫在人蔘後面。</p>
+        <p class="drive-hint">新圖會進到「待審-頭飾」「待審-服飾」或「待審-裝飾」。作者再把它搬進同名的正式資料夾，大家才看得到。不能刪掉或蓋掉已經在圖庫裡的裝備。<code>名稱.back.png</code> 會畫在人蔘後面。</p>
         <form class="drive-form" id="driveUploadForm">
           <label>放到哪裡
             <select id="driveSlot">
