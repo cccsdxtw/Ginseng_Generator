@@ -374,6 +374,41 @@ try {
   pinned = localStorage.getItem(pinKey) || "";
 } catch (e) {}
 
+function pageVersion() {
+  const match = location.pathname.match(/\/(v\d+\.\d+\.\d+)(?:\/|$)/);
+  return match ? match[1] : APP_VERSION;
+}
+
+function versionHref(tag) {
+  const path = location.pathname;
+  const project = "/Ginseng_Generator/";
+  const at = path.indexOf(project);
+  let root = at >= 0
+    ? path.slice(0, at + project.length)
+    : path.replace(/\/v\d+\.\d+\.\d+\/(?:index\.html)?$/, "/").replace(/index\.html$/, "");
+  if (!root.endsWith("/")) root += "/";
+  return `${root}${tag}/`;
+}
+
+function chooseVersion(tag) {
+  if (tag === pageVersion()) {
+    pinned = tag;
+    try {
+      localStorage.setItem(pinKey, tag);
+    } catch (e) {}
+    renderHistory();
+    historyStatus.textContent = `現在就是 ${tag}`;
+    setAutoUpdate(false);
+    return;
+  }
+  historyStatus.textContent = `正在打開 ${tag}…`;
+  try {
+    localStorage.setItem(pinKey, tag);
+    localStorage.setItem("ginseng_auto_update", "0");
+  } catch (e) {}
+  location.href = versionHref(tag);
+}
+
 function releaseNote(release) {
   const tag = String(release.tag_name || "");
   const title = String(release.name || "").trim();
@@ -398,15 +433,7 @@ function renderHistory() {
     note.textContent = item.note;
     button.append(tag, note);
     if (item.tag === pinned) button.classList.add("is-selected");
-    button.addEventListener("click", () => {
-      pinned = item.tag;
-      try {
-        localStorage.setItem(pinKey, item.tag);
-      } catch (e) {}
-      renderHistory();
-      historyStatus.textContent = `已選擇 ${item.tag}，自動更新已關。`;
-      setAutoUpdate(false);
-    });
+    button.addEventListener("click", () => chooseVersion(item.tag));
     li.append(button);
     historyList.append(li);
   }
