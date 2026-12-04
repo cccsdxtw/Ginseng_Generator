@@ -177,7 +177,7 @@ function renderDrive(result) {
     return;
   }
   const total = SLOTS.reduce((sum, slot) => sum + result.slots[slot].length, 0);
-  summary.textContent = `已連動，雲端 ${total} 張。新圖先送到待審，作者放進圖庫後才會出現。`;
+  summary.textContent = `已連動，雲端 ${total} 張。新圖會進到「待審-頭飾」這種資料夾，和正式圖庫分得開。`;
   status.textContent = SLOTS.map((slot) => `${SLOT_NAME[slot]} ${result.slots[slot].length}`).join(" · ");
   if (allowedFolderUrl(driveConfig.folderUrl)) {
     add.hidden = false;
