@@ -341,21 +341,28 @@ function bindCollapse(section) {
 
 for (const section of document.querySelectorAll(".credits")) bindCollapse(section);
 
-const HISTORY = [
-  { tag: "目前", note: "黑夜模式，以及製作名單、歷史版本" },
-  { tag: "產生器", note: "這張人蔘當底。頭飾、服飾、裝飾可選或隨機，下載 400×400" },
-];
 const pinKey = "ginseng_pinned_version";
 const historyList = document.querySelector("#historyVersionList");
 const historyStatus = document.querySelector("#historyStatus");
+let historyItems = [];
 let pinned = "";
 try {
   pinned = localStorage.getItem(pinKey) || "";
 } catch (e) {}
 
+function releaseNote(release) {
+  const tag = String(release.tag_name || "");
+  const title = String(release.name || "").trim();
+  if (title.toLowerCase().startsWith(tag.toLowerCase())) {
+    const rest = title.slice(tag.length).trim();
+    if (rest) return rest;
+  }
+  return title;
+}
+
 function renderHistory() {
   historyList.replaceChildren();
-  for (const item of HISTORY) {
+  for (const item of historyItems) {
     const li = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
@@ -381,11 +388,30 @@ function renderHistory() {
   }
 }
 
-renderHistory();
-
 const APP_VERSION = "v1.0.0";
 const autoUpdateKey = "ginseng_auto_update";
 const RELEASES_API = "https://api.github.com/repos/cccsdxtw/Ginseng_Generator/releases?per_page=20";
+
+async function loadHistory() {
+  historyStatus.textContent = "讀取版本中…";
+  try {
+    const response = await fetch(RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    const data = await response.json();
+    historyItems = (Array.isArray(data) ? data : [])
+      .filter((release) => release && !release.draft && release.tag_name)
+      .map((release) => ({ tag: release.tag_name, note: releaseNote(release) }));
+    historyStatus.textContent = historyItems.length ? "" : "目前還沒有版本。";
+  } catch (e) {
+    historyItems = [];
+    historyStatus.textContent = "讀不到版本，稍後再試。";
+  }
+  renderHistory();
+}
+
+loadHistory();
 const autoUpdateCheck = document.querySelector("#autoUpdateCheck");
 const checkUpdateBtn = document.querySelector("#checkUpdateBtn");
 const versionStatus = document.querySelector("#versionStatus");
