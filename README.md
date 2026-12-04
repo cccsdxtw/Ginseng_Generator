@@ -8,6 +8,8 @@
 
 線上直接開：[人蔘產生器](https://cccsdxtw.github.io/Ginseng_Generator/)
 
+第一次要先在倉庫的 Settings → Pages 打開：Source 選 Deploy from a branch，Branch 選 `main`，資料夾選 `/ (root)`。存檔後等一分鐘，上面的網址就能開。
+
 本機的話，用靜態伺服器開這個資料夾，再進 `index.html`。
 
 ```bash
