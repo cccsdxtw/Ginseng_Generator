@@ -55,6 +55,25 @@ SVG、PNG、JPG 都可以。圖要畫在 549×549 的正方形裡，人蔘的位
 
 JPG 沒有透明，整張會蓋住人蔘。想留出人蔘，用 SVG 或 PNG。
 
+## 雲端圖庫
+
+圖也可以放在同一個 Google 雲端硬碟。大家把圖丟進去，重新整理，按鈕就會多出來。本機 `assets/` 裡的圖還是在。
+
+1. 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」，裡面再建 `頭飾`、`服飾`、`裝飾`。
+2. 共用這個資料夾，選「知道連結的使用者可以編輯」。
+3. 把 `google-drive/Code.gs` 整份貼到 [Apps Script](https://script.google.com/home/projects/create)，部署成網頁應用程式。執行身分選「我」，存取權選「所有人」。
+4. 打開人蔘產生器的「雲端圖庫」，貼上部署網址。這時只有這台電腦連得上。
+5. 要讓所有人連同一份，把網址寫進 `drive.json` 再推上 `main`：
+
+```json
+{
+  "scriptUrl": "https://script.google.com/macros/s/…/exec",
+  "folderUrl": "https://drive.google.com/drive/folders/…"
+}
+```
+
+檔名規則一樣。`斗笠.svg` 在前面，`名稱.back.png` 在人蔘後面。資料夾如果不是叫「人蔘圖庫」，在 Apps Script 的指令碼屬性加 `FOLDER_ID`，值是資料夾網址 `/folders/` 後面那一串。
+
 ## 頁面上另外那些
 
 - 右上角可以切換黑夜模式，這台電腦會記住

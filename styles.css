@@ -549,6 +549,84 @@ button {
   font-size: 14px;
 }
 
+.drive-status,
+.drive-hint {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.drive-status {
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.drive-hint {
+  color: var(--muted);
+}
+
+#driveAdd {
+  margin-top: 4px;
+}
+
+.drive-steps {
+  margin: 0 0 14px;
+  padding-left: 1.25em;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.drive-steps a,
+.drive-link {
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+.drive-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.drive-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.drive-form input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--option-bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+
+.drive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drive-actions button {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 16px;
+  background: var(--leaf);
+  color: #fff;
+}
+
+.drive-actions button.secondary {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
 .apply-dock {
   position: fixed;
   left: 0;
