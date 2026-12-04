@@ -6,7 +6,9 @@
 
 ## 打開
 
-請用靜態伺服器開這個資料夾，再進 `index.html`。
+線上直接開：[人蔘產生器](https://cccsdxtw.github.io/Ginseng_Generator/)
+
+本機的話，用靜態伺服器開這個資料夾，再進 `index.html`。
 
 ```bash
 python3 -m http.server
