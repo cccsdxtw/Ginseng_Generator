@@ -1,8 +1,8 @@
 // 人蔘產生器的雲端圖庫。
 // 資料夾不要開成「知道連結的使用者可以編輯」。只留你自己能改、能刪。
-// 別人從網頁送圖，只會進到「待審-頭飾」「待審-服飾」或「待審-裝飾」。
+// 別人從網頁送圖，只會進到「待審」裡面的「待審-頭飾」「待審-服飾」或「待審-裝飾」。
 // 這三個名字和正式的頭飾、服飾、裝飾不一樣，搬檔時才分得出來。
-// 看過之後，把圖從「待審-頭飾」拖進「頭飾」。不能覆蓋同名檔，也不能刪你已經放好的裝備。
+// 看過之後，把圖從「待審 / 待審-頭飾」拖進「頭飾」。不能覆蓋同名檔，也不能刪你已經放好的裝備。
 //
 // 1. 在 Google 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」。
 // 2. 裡面再建三個資料夾：頭飾、服飾、裝飾。待審資料夾不用先建，程式會自己建。
@@ -181,10 +181,10 @@ function receiveUpload(params) {
     throw new Error("圖庫裡已經有這個檔名，不能覆蓋");
   }
   var reviewName = "待審-" + slot;
-  var review = ensureFolder(root, reviewName);
+  var review = ensureFolder(ensureFolder(root, "待審"), reviewName);
   if (folderHas(review, name)) throw new Error(reviewName + "裡已經有這個檔名");
   review.createFile(Utilities.newBlob(bytes, mimeForName(name), name));
-  return { ok: true, message: "已送到「" + reviewName + "」。把它搬進「" + slot + "」之後，大家才看得到。" };
+  return { ok: true, message: "已送到「待審 / " + reviewName + "」。把它搬進「" + slot + "」之後，大家才看得到。" };
 }
 
 function legacyReviewFolder(root, slot) {
