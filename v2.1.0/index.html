@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人蔘產生器</title>
+  <script>
+    try {
+      if (localStorage.getItem("ginseng_theme") === "dark") {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="header-top">
+        <h1>人蔘產生器</h1>
+        <button type="button" id="themeToggle" aria-pressed="false">黑夜模式</button>
+      </div>
+      <p>用這張人蔘當底，配上頭飾、服飾、裝飾。可以自己選，也可以隨機。產出的圖是 400×400，沒有字，也沒有外框。裝備都從雲端圖庫來。新圖用下面的表單送到待審，作者放進圖庫後才會出現。支援 SVG、PNG、JPG，按鈕直接顯示檔名。檔名寫成 <code>名稱.back.svg</code> 會畫在人蔘後面。</p>
+    </header>
+    <div class="layout">
+      <section class="stage" aria-label="產生結果">
+        <canvas id="preview" width="800" height="800">人蔘預覽</canvas>
+        <div class="bg-picker" role="group" aria-label="背景">
+          <span class="bg-label">背景</span>
+          <button type="button" class="bg-option" data-bg="white" aria-pressed="true" disabled><span class="swatch swatch-white"></span>白</button>
+          <button type="button" class="bg-option" data-bg="black" aria-pressed="false" disabled><span class="swatch swatch-black"></span>黑</button>
+          <button type="button" class="bg-option" data-bg="green" aria-pressed="false" disabled><span class="swatch swatch-green"></span>綠</button>
+          <button type="button" class="bg-option" data-bg="clear" aria-pressed="false" disabled><span class="swatch swatch-clear"></span>透明</button>
+        </div>
+        <p id="combo" class="combo" aria-live="polite">人蔘準備中</p>
+        <div class="actions">
+          <button type="button" id="random-all" disabled>隨機一套</button>
+          <button type="button" id="clear" class="secondary" disabled>全部拿掉</button>
+          <button type="button" id="download" class="secondary" disabled>下載 400×400</button>
+        </div>
+      </section>
+      <section id="pickers" class="pickers" aria-label="裝備選擇"></section>
+    </div>
+
+    <section class="credits is-collapsed" id="driveLibrary" aria-label="雲端圖庫">
+      <div class="credits-head">
+        <div>
+          <h2>雲端圖庫</h2>
+          <p id="driveSummary">別人只能把新圖送到「待審」裡面。裡面的資料夾叫「待審-頭飾」，和正式的「頭飾」分得開。</p>
+          <p id="driveAdd" hidden><a class="drive-link" id="driveAddLink" target="_blank" rel="noopener">打開圖庫</a></p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="driveLibraryBody">展開</button>
+      </div>
+      <div class="credits-body" id="driveLibraryBody">
+        <p class="drive-status" id="driveStatus">還沒連動。</p>
+        <p class="drive-hint">新圖會進到「待審」裡面的「待審-頭飾」「待審-服飾」或「待審-裝飾」。作者再把它搬進正式的頭飾、服飾或裝飾，大家才看得到。不能刪掉或蓋掉已經在圖庫裡的裝備。<code>名稱.back.png</code> 會畫在人蔘後面。</p>
+        <form class="drive-form" id="driveUploadForm">
+          <label>放到哪裡
+            <select id="driveSlot">
+              <option value="頭飾">頭飾</option>
+              <option value="服飾">服飾</option>
+              <option value="裝飾">裝飾</option>
+            </select>
+          </label>
+          <label>圖片
+            <input id="driveFile" type="file" accept=".svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" />
+          </label>
+          <label>檔名
+            <input id="driveFileName" type="text" maxlength="80" placeholder="花冠.png 或 披風.back.png" autocomplete="off" />
+          </label>
+          <div class="drive-actions">
+            <button type="submit" id="driveUploadBtn">送到待審</button>
+          </div>
+          <p class="drive-status" id="driveUploadStatus"></p>
+        </form>
+      </div>
+    </section>
+
+    <section class="credits is-collapsed" id="credits" aria-label="製作名單、感恩專區">
+      <div class="credits-head">
+        <div>
+          <h2>製作名單 / 感恩專區</h2>
+          <p>謝謝一起把人蔘產生器做出來的人。</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="creditsBody">展開</button>
+      </div>
+      <div class="credits-body" id="creditsBody">
+        <ul class="credit-list">
+          <li class="credit-card">
+            <img src="https://avatars.githubusercontent.com/u/29847865?v=4" alt="拉基蛋" width="48" height="48" />
+            <div class="meta">
+              <p class="name">拉基蛋 <span class="role">作者本人</span></p>
+              <p class="desc">說人話的工程師<br />卡在桶子裡的蛋</p>
+              <div class="links">
+                <a href="https://www.twitch.tv/garbage_egg" target="_blank" rel="noopener">Twitch</a>
+              </div>
+            </div>
+          </li>
+          <li class="credit-card">
+            <img src="https://cursor.com/apple-touch-icon.png" alt="Cursor" width="48" height="48" />
+            <div class="meta">
+              <p class="name">Cursor <span class="role">協作者</span></p>
+              <p class="desc">好用的 AI 工具</p>
+              <div class="links">
+                <a href="https://cursor.com" target="_blank" rel="noopener">官網</a>
+              </div>
+            </div>
+          </li>
+          <li class="credit-card">
+            <img class="credit-ginseng" src="assets/credits/蝦墨.png" alt="蝦墨" width="48" height="48" />
+            <div class="meta">
+              <p class="name">蝦墨 <span class="role">專案發起人 / 測試員</span></p>
+              <p class="desc">人蔘信仰教主<br />超級泡麵頭玩家</p>
+            </div>
+          </li>
+        </ul>
+        <div class="sponsor">
+          <h3>贊助</h3>
+          <p>喜歡這套工具的話，歡迎請作者喝杯咖啡。</p>
+          <a class="kofi-btn" href="https://ko-fi.com/cccsdxtw" target="_blank" rel="noopener">Ko-fi · 贊助</a>
+        </div>
+        <div class="bug-report">
+          <h3>BUG 回報</h3>
+          <p>用起來怪怪的、壞掉、或有想法，歡迎從下面管道找我們。</p>
+          <ul class="bug-report-list">
+            <li><span class="tag">Lit.Link</span><a href="https://lit.link/en/lajidan" target="_blank" rel="noopener">lajidan</a></li>
+            <li><span class="tag">FB 粉絲團</span><a href="https://www.facebook.com/garbageegg/" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">GitHub</span><a href="https://github.com/cccsdxtw" target="_blank" rel="noopener">董浩</a></li>
+            <li><span class="tag">Discord</span><a href="https://discord.com/invite/pegSKKWh8w" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">Email</span><a href="mailto:hi0729@hotmail.com">hi0729@hotmail.com</a></li>
+            <li><span class="tag">Email</span><a href="mailto:cccsdxtw@gmail.com">cccsdxtw@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="credits is-collapsed" id="historyVersions" aria-label="歷史版本">
+      <div class="credits-head">
+        <div>
+          <h2>歷史版本</h2>
+          <p>展開選擇各種版本</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="historyVersionsBody">展開</button>
+      </div>
+      <div class="credits-body" id="historyVersionsBody">
+        <div class="history-menu" id="historyVersionMenu">
+          <ul id="historyVersionList"></ul>
+        </div>
+        <p class="history-status" id="historyStatus"></p>
+      </div>
+    </section>
+  </div>
+  <div class="apply-dock" role="region" aria-label="確定與版本更新">
+    <div class="apply-dock-inner">
+      <div class="apply-dock-left">
+        <div class="version-controls" role="group" aria-label="版本更新">
+          <label>
+            <input type="checkbox" id="autoUpdateCheck" checked />
+            自動更新
+          </label>
+          <button type="button" id="checkUpdateBtn">檢查更新</button>
+        </div>
+        <p class="apply-status" id="versionStatus">本機 v2.1.0</p>
+      </div>
+      <button type="button" id="applyBtn">確定</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
