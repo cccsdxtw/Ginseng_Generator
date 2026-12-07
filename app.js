@@ -280,54 +280,60 @@ function resetOffset(slot) {
 
 function clampOffset(value) {
   if (!Number.isFinite(value)) return 0;
-  return Math.max(-0.92, Math.min(0.92, value));
+  return Math.max(-1.5, Math.min(1.5, value));
 }
 
-const alphaCache = new WeakMap();
+let movingSlot = "";
+let comboKey = "";
 
-function imageAlpha(image, u, v) {
-  if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0;
-  let ctx = alphaCache.get(image);
-  if (!ctx) {
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth || image.width;
-    canvas.height = image.naturalHeight || image.height;
-    ctx = canvas.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(image, 0, 0);
-    alphaCache.set(image, ctx);
+function equippedSlots() {
+  return SLOTS.filter((slot) => state[slot] !== "none");
+}
+
+function ensureMovingSlot() {
+  const equipped = equippedSlots();
+  if (!equipped.includes(movingSlot)) movingSlot = equipped[0] || "";
+}
+
+function renderCombo() {
+  ensureMovingSlot();
+  const key = `${equippedSlots().map((slot) => state[slot]).join("|")}:${movingSlot}`;
+  if (key === comboKey) return;
+  comboKey = key;
+  combo.replaceChildren();
+  const equipped = equippedSlots();
+  if (!equipped.length) {
+    combo.textContent = "只有人蔘";
+    return;
   }
-  const x = Math.min(ctx.canvas.width - 1, Math.floor(u * ctx.canvas.width));
-  const y = Math.min(ctx.canvas.height - 1, Math.floor(v * ctx.canvas.height));
-  return ctx.getImageData(x, y, 1, 1).data[3];
+  equipped.forEach((slot, index) => {
+    if (index) {
+      const sep = document.createElement("span");
+      sep.className = "combo-sep";
+      sep.textContent = "·";
+      combo.append(sep);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "combo-pick";
+    button.textContent = findItem(slot, state[slot]).name;
+    button.setAttribute("aria-pressed", String(slot === movingSlot));
+    button.addEventListener("click", () => {
+      movingSlot = slot;
+      comboKey = "";
+      renderCombo();
+      updateMoveControls();
+    });
+    combo.append(button);
+  });
 }
 
-const HIT_STACK = [
-  ["decor", "front"],
-  ["head", "front"],
-  ["clothes", "front"],
-  ["base", "base"],
-  ["head", "back"],
-  ["clothes", "back"],
-];
-
-function layerSource(slot, layer, selection) {
-  if (slot === "base") return BASE;
-  const item = findItem(slot, selection[slot]);
-  return item && item[layer];
-}
-
-function topSlotAt(point) {
-  const size = preview.width;
-  for (const [slot, layer] of HIT_STACK) {
-    const src = layerSource(slot, layer, state);
-    const image = src && images.get(src);
-    if (!image) continue;
-    const offset = slot === "base" ? { x: 0, y: 0 } : state.offset[slot];
-    const u = (point.x - offset.x * size) / size;
-    const v = (point.y - offset.y * size) / size;
-    if (imageAlpha(image, u, v) > 24) return slot === "base" ? null : slot;
-  }
-  return null;
+function updateMoveControls() {
+  ensureMovingSlot();
+  const offset = movingSlot ? state.offset[movingSlot] : { x: 0, y: 0 };
+  const moved = Math.abs(offset.x) >= 0.001 || Math.abs(offset.y) >= 0.001;
+  document.querySelector("#reset-place").disabled = !movingSlot || !moved;
+  preview.classList.toggle("is-draggable", Boolean(movingSlot) && !drag);
 }
 
 function previewPoint(event) {
@@ -350,15 +356,10 @@ function moveDrag(event) {
   paintPreview();
 }
 
-function selectionLabel(selection) {
-  const names = SLOTS.map((slot) => findItem(slot, selection[slot]).name);
-  if (names.every((name) => name === "無")) return "只有人蔘";
-  return names.join(" · ");
-}
-
 function paintPreview() {
   draw(preview.getContext("2d"), state, state.offset);
-  combo.textContent = selectionLabel(state);
+  renderCombo();
+  updateMoveControls();
   for (const slot of SLOTS) {
     const chosen = pickers.querySelector(`.group[data-slot="${slot}"] .group-current`);
     if (chosen) chosen.textContent = findItem(slot, state[slot]).name;
@@ -403,6 +404,7 @@ function pickRandom(slot, allowNone) {
   }
   state[slot] = next;
   resetOffset(slot);
+  if (next !== "none") movingSlot = slot;
 }
 
 function randomOutfit() {
@@ -476,6 +478,7 @@ function buildPickers() {
       button.addEventListener("click", () => {
         state[slot] = entry.id;
         resetOffset(slot);
+        if (entry.id !== "none") movingSlot = slot;
         paintPreview();
       });
       options.append(button);
@@ -507,7 +510,11 @@ function download() {
 }
 
 function enableControls() {
-  for (const button of document.querySelectorAll("button")) button.disabled = false;
+  for (const button of document.querySelectorAll("button")) {
+    if (button.id === "reset-place") continue;
+    button.disabled = false;
+  }
+  updateMoveControls();
 }
 
 randomAllButton.addEventListener("click", randomOutfit);
@@ -519,40 +526,35 @@ clearButton.addEventListener("click", () => {
   paintPreview();
 });
 document.querySelector("#reset-place").addEventListener("click", () => {
-  for (const slot of SLOTS) resetOffset(slot);
+  if (!movingSlot) return;
+  resetOffset(movingSlot);
   paintPreview();
 });
 
 preview.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || !movingSlot) return;
   const point = previewPoint(event);
-  const slot = topSlotAt(point);
-  if (!slot) return;
   event.preventDefault();
   preview.setPointerCapture(event.pointerId);
   drag = {
-    slot,
+    slot: movingSlot,
     pointerId: event.pointerId,
     startX: point.x,
     startY: point.y,
-    originX: state.offset[slot].x,
-    originY: state.offset[slot].y,
+    originX: state.offset[movingSlot].x,
+    originY: state.offset[movingSlot].y,
   };
   preview.classList.add("is-dragging");
+  preview.classList.remove("is-draggable");
 });
 preview.addEventListener("pointermove", (event) => {
-  if (drag) {
-    moveDrag(event);
-    return;
-  }
-  const slot = topSlotAt(previewPoint(event));
-  preview.classList.toggle("is-draggable", Boolean(slot));
+  if (drag) moveDrag(event);
 });
 function endDrag(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   drag = null;
   preview.classList.remove("is-dragging");
-  preview.classList.toggle("is-draggable", Boolean(topSlotAt(previewPoint(event))));
+  updateMoveControls();
 }
 preview.addEventListener("pointerup", endDrag);
 preview.addEventListener("pointercancel", endDrag);

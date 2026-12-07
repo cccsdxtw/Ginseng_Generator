@@ -205,9 +205,31 @@ header code {
 }
 
 .combo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
   min-height: 1.5em;
   margin: 8px 4px 0;
   font-size: 16px;
+}
+
+.combo-pick {
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--option-bg);
+  padding: 3px 10px;
+  font-size: 14px;
+}
+
+.combo-pick[aria-pressed="true"] {
+  border-color: var(--leaf);
+  background: var(--leaf-soft);
+  color: var(--leaf);
+}
+
+.combo-sep {
+  color: var(--muted);
 }
 
 .actions {
