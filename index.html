@@ -11,7 +11,7 @@
       }
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=2.2.1">
+  <link rel="stylesheet" href="styles.css?v=resize1">
 </head>
 <body>
   <div class="wrap">
@@ -24,7 +24,19 @@
     </header>
     <div class="layout">
       <section class="stage" aria-label="產生結果">
-        <canvas id="preview" width="800" height="800">人蔘預覽</canvas>
+        <div class="preview-wrap">
+          <canvas id="preview" width="800" height="800">人蔘預覽</canvas>
+          <div id="resizeBox" hidden>
+            <i data-handle="nw"></i>
+            <i data-handle="n"></i>
+            <i data-handle="ne"></i>
+            <i data-handle="e"></i>
+            <i data-handle="se"></i>
+            <i data-handle="s"></i>
+            <i data-handle="sw"></i>
+            <i data-handle="w"></i>
+          </div>
+        </div>
         <div class="bg-picker" role="group" aria-label="背景">
           <span class="bg-label">背景</span>
           <button type="button" class="bg-option" data-bg="white" aria-pressed="true" disabled><span class="swatch swatch-white"></span>白</button>
@@ -34,7 +46,7 @@
         </div>
         <div id="combo" class="combo" role="group" aria-label="要拖動的裝備">人蔘準備中</div>
         <div class="drag-hint">
-          <span>先點名字，再拖整個預覽，也可以拖出畫面。</span>
+          <span>先點名字再拖。綠框的邊可拉長或拉高，四個角會等比縮放。</span>
           <button type="button" id="reset-place" class="text-btn" disabled>還原這件</button>
         </div>
         <div class="actions">
@@ -169,6 +181,6 @@
       <button type="button" id="applyBtn">確定</button>
     </div>
   </div>
-  <script src="app.js?v=2.2.1"></script>
+  <script src="app.js?v=resize1"></script>
 </body>
 </html>
