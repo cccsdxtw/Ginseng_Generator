@@ -11,7 +11,7 @@
       }
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="styles.css?v=2.3.0">
+  <link rel="stylesheet" href="styles.css?v=rotate1">
 </head>
 <body>
   <div class="wrap">
@@ -35,6 +35,7 @@
             <i data-handle="s"></i>
             <i data-handle="sw"></i>
             <i data-handle="w"></i>
+            <i data-handle="rotate"></i>
           </div>
         </div>
         <div class="bg-picker" role="group" aria-label="背景">
@@ -46,7 +47,7 @@
         </div>
         <div id="combo" class="combo" role="group" aria-label="要拖動的裝備">人蔘準備中</div>
         <div class="drag-hint">
-          <span>先點名字再拖。綠框的邊可拉長或拉高，四個角會等比縮放。</span>
+          <span>先點名字再拖。綠框可改大小，上方圓點可旋轉。</span>
           <button type="button" id="reset-place" class="text-btn" disabled>還原這件</button>
         </div>
         <div class="actions">
@@ -181,6 +182,6 @@
       <button type="button" id="applyBtn">確定</button>
     </div>
   </div>
-  <script src="app.js?v=2.3.0"></script>
+  <script src="app.js?v=rotate1"></script>
 </body>
 </html>
