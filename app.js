@@ -28,7 +28,17 @@ const BG_COLOR = {
 };
 const BG_NAME = { white: "白", black: "黑", green: "綠", clear: "透明" };
 
-const state = { head: "none", clothes: "none", decor: "none", bg: "white" };
+const state = {
+  head: "none",
+  clothes: "none",
+  decor: "none",
+  bg: "white",
+  offset: {
+    head: { x: 0, y: 0 },
+    clothes: { x: 0, y: 0 },
+    decor: { x: 0, y: 0 },
+  },
+};
 const images = new Map();
 
 const preview = document.querySelector("#preview");
@@ -232,7 +242,7 @@ function loadImage(src) {
   }));
 }
 
-function draw(ctx, selection) {
+function draw(ctx, selection, offsets) {
   const size = ctx.canvas.width;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -257,8 +267,87 @@ function draw(ctx, selection) {
     const src = slot === "base" ? BASE : findItem(slot, selection[slot])[layer];
     const image = src && images.get(src);
     if (!image) continue;
-    ctx.drawImage(image, 0, 0, size, size);
+    const offset = offsets && offsets[slot];
+    const dx = offset ? offset.x * size : 0;
+    const dy = offset ? offset.y * size : 0;
+    ctx.drawImage(image, dx, dy, size, size);
   }
+}
+
+function resetOffset(slot) {
+  state.offset[slot] = { x: 0, y: 0 };
+}
+
+function clampOffset(value) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-0.92, Math.min(0.92, value));
+}
+
+const alphaCache = new WeakMap();
+
+function imageAlpha(image, u, v) {
+  if (u < 0 || v < 0 || u >= 1 || v >= 1) return 0;
+  let ctx = alphaCache.get(image);
+  if (!ctx) {
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth || image.width;
+    canvas.height = image.naturalHeight || image.height;
+    ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0);
+    alphaCache.set(image, ctx);
+  }
+  const x = Math.min(ctx.canvas.width - 1, Math.floor(u * ctx.canvas.width));
+  const y = Math.min(ctx.canvas.height - 1, Math.floor(v * ctx.canvas.height));
+  return ctx.getImageData(x, y, 1, 1).data[3];
+}
+
+const HIT_STACK = [
+  ["decor", "front"],
+  ["head", "front"],
+  ["clothes", "front"],
+  ["base", "base"],
+  ["head", "back"],
+  ["clothes", "back"],
+];
+
+function layerSource(slot, layer, selection) {
+  if (slot === "base") return BASE;
+  const item = findItem(slot, selection[slot]);
+  return item && item[layer];
+}
+
+function topSlotAt(point) {
+  const size = preview.width;
+  for (const [slot, layer] of HIT_STACK) {
+    const src = layerSource(slot, layer, state);
+    const image = src && images.get(src);
+    if (!image) continue;
+    const offset = slot === "base" ? { x: 0, y: 0 } : state.offset[slot];
+    const u = (point.x - offset.x * size) / size;
+    const v = (point.y - offset.y * size) / size;
+    if (imageAlpha(image, u, v) > 24) return slot === "base" ? null : slot;
+  }
+  return null;
+}
+
+function previewPoint(event) {
+  const rect = preview.getBoundingClientRect();
+  return {
+    x: ((event.clientX - rect.left) / rect.width) * preview.width,
+    y: ((event.clientY - rect.top) / rect.height) * preview.height,
+  };
+}
+
+let drag = null;
+
+function moveDrag(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const point = previewPoint(event);
+  state.offset[drag.slot] = {
+    x: clampOffset(drag.originX + (point.x - drag.startX) / preview.width),
+    y: clampOffset(drag.originY + (point.y - drag.startY) / preview.height),
+  };
+  paintPreview();
 }
 
 function selectionLabel(selection) {
@@ -268,7 +357,7 @@ function selectionLabel(selection) {
 }
 
 function paintPreview() {
-  draw(preview.getContext("2d"), state);
+  draw(preview.getContext("2d"), state, state.offset);
   combo.textContent = selectionLabel(state);
   for (const slot of SLOTS) {
     const chosen = pickers.querySelector(`.group[data-slot="${slot}"] .group-current`);
@@ -281,7 +370,12 @@ function paintPreview() {
     button.setAttribute("aria-pressed", String(button.dataset.bg === state.bg));
   }
   const params = new URLSearchParams();
-  for (const slot of SLOTS) params.set(slot, state[slot]);
+  for (const slot of SLOTS) {
+    params.set(slot, state[slot]);
+    const offset = state.offset[slot];
+    if (Math.abs(offset.x) >= 0.001) params.set(`${slot}x`, offset.x.toFixed(3));
+    if (Math.abs(offset.y) >= 0.001) params.set(`${slot}y`, offset.y.toFixed(3));
+  }
   params.set("bg", state.bg);
   history.replaceState(null, "", `#${params.toString()}`);
 }
@@ -293,6 +387,12 @@ function readHash() {
     if (id && findItem(slot, id)) state[slot] = id;
   }
   if (BG_COLOR[params.get("bg")] !== undefined) state.bg = params.get("bg");
+  for (const slot of SLOTS) {
+    state.offset[slot] = {
+      x: clampOffset(Number(params.get(`${slot}x`))),
+      y: clampOffset(Number(params.get(`${slot}y`))),
+    };
+  }
 }
 
 function pickRandom(slot, allowNone) {
@@ -302,6 +402,7 @@ function pickRandom(slot, allowNone) {
     next = list[Math.floor(Math.random() * list.length)].id;
   }
   state[slot] = next;
+  resetOffset(slot);
 }
 
 function randomOutfit() {
@@ -374,6 +475,7 @@ function buildPickers() {
       button.append(thumb, label);
       button.addEventListener("click", () => {
         state[slot] = entry.id;
+        resetOffset(slot);
         paintPreview();
       });
       options.append(button);
@@ -396,7 +498,7 @@ function download() {
   const out = document.createElement("canvas");
   out.width = 400;
   out.height = 400;
-  draw(out.getContext("2d"), state);
+  draw(out.getContext("2d"), state, state.offset);
   const link = document.createElement("a");
   const names = SLOTS.map((slot) => current(slot).name.replace(/\.(svg|png|jpe?g)$/i, ""));
   link.download = `人蔘-${names.join("-")}-${BG_NAME[state.bg]}.png`;
@@ -410,9 +512,50 @@ function enableControls() {
 
 randomAllButton.addEventListener("click", randomOutfit);
 clearButton.addEventListener("click", () => {
-  for (const slot of SLOTS) state[slot] = "none";
+  for (const slot of SLOTS) {
+    state[slot] = "none";
+    resetOffset(slot);
+  }
   paintPreview();
 });
+document.querySelector("#reset-place").addEventListener("click", () => {
+  for (const slot of SLOTS) resetOffset(slot);
+  paintPreview();
+});
+
+preview.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  const point = previewPoint(event);
+  const slot = topSlotAt(point);
+  if (!slot) return;
+  event.preventDefault();
+  preview.setPointerCapture(event.pointerId);
+  drag = {
+    slot,
+    pointerId: event.pointerId,
+    startX: point.x,
+    startY: point.y,
+    originX: state.offset[slot].x,
+    originY: state.offset[slot].y,
+  };
+  preview.classList.add("is-dragging");
+});
+preview.addEventListener("pointermove", (event) => {
+  if (drag) {
+    moveDrag(event);
+    return;
+  }
+  const slot = topSlotAt(previewPoint(event));
+  preview.classList.toggle("is-draggable", Boolean(slot));
+});
+function endDrag(event) {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  drag = null;
+  preview.classList.remove("is-dragging");
+  preview.classList.toggle("is-draggable", Boolean(topSlotAt(previewPoint(event))));
+}
+preview.addEventListener("pointerup", endDrag);
+preview.addEventListener("pointercancel", endDrag);
 downloadButton.addEventListener("click", download);
 
 for (const button of document.querySelectorAll(".bg-option")) {

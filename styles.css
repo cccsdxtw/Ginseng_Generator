@@ -127,6 +127,30 @@ header code {
   width: 100%;
   height: auto;
   border-radius: 12px;
+  touch-action: none;
+}
+
+#preview.is-draggable {
+  cursor: grab;
+}
+
+#preview.is-dragging {
+  cursor: grabbing;
+}
+
+.drag-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 2px 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.drag-hint .text-btn {
+  padding: 2px;
 }
 
 .bg-picker {
@@ -182,7 +206,7 @@ header code {
 
 .combo {
   min-height: 1.5em;
-  margin: 12px 4px 0;
+  margin: 8px 4px 0;
   font-size: 16px;
 }
 
@@ -190,7 +214,7 @@ header code {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 button {
