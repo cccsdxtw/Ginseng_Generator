@@ -750,16 +750,8 @@ function pageVersion() {
   return match ? match[1] : APP_VERSION;
 }
 
-function versionHref(tag) {
-  const path = location.pathname;
-  const project = "/Ginseng_Generator/";
-  const at = path.indexOf(project);
-  let root = at >= 0
-    ? path.slice(0, at + project.length)
-    : path.replace(/\/v\d+\.\d+\.\d+\/(?:index\.html)?$/, "/").replace(/index\.html$/, "");
-  if (!root.endsWith("/")) root += "/";
-  return `${root}${tag}/`;
-}
+const LIVE_PAGE = "https://cccsdxtw.github.io/Ginseng_Generator/";
+const RELEASE_PAGE = "https://github.com/cccsdxtw/Ginseng_Generator/releases/tag/";
 
 function chooseVersion(tag) {
   if (tag === pageVersion()) {
@@ -772,12 +764,8 @@ function chooseVersion(tag) {
     setAutoUpdate(false);
     return;
   }
-  historyStatus.textContent = `正在打開 ${tag}…`;
-  try {
-    localStorage.setItem(pinKey, tag);
-    localStorage.setItem("ginseng_auto_update", "0");
-  } catch (e) {}
-  location.href = versionHref(tag);
+  historyStatus.textContent = `已打開 ${tag} 的發行頁`;
+  window.open(`${RELEASE_PAGE}${encodeURIComponent(tag)}`, "_blank", "noopener");
 }
 
 function releaseNote(release) {
@@ -905,7 +893,7 @@ async function checkLatestVersion() {
     if (newer) {
       renderVersionStatus(`有新版本 ${newer.tag_name} · 直接覆蓋並重開`, "warn");
       window.setTimeout(() => {
-        location.href = versionHref(newer.tag_name);
+        location.replace(`${LIVE_PAGE}?updated=${encodeURIComponent(newer.tag_name)}`);
       }, 400);
       return;
     }
