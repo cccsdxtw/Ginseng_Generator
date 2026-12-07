@@ -289,12 +289,12 @@ function resetOffset(slot) {
 
 function clampOffset(value) {
   if (!Number.isFinite(value)) return 0;
-  return Math.max(-3, Math.min(3, value));
+  return value;
 }
 
 function clampScale(value) {
-  if (!Number.isFinite(value)) return 1;
-  return Math.max(0.2, Math.min(3, value));
+  if (!Number.isFinite(value) || value <= 0) return 1;
+  return value;
 }
 
 const boundsCache = new WeakMap();
@@ -469,18 +469,18 @@ function resizeTo(point) {
     const anchorY = handle.includes("n") ? start.bottom : start.top;
     const startW = Math.max(1, start.right - start.left);
     const startH = Math.max(1, start.bottom - start.top);
-    const factor = Math.max(0.15, (Math.abs(point.x - anchorX) / startW + Math.abs(point.y - anchorY) / startH) / 2);
-    const width = startW * factor;
-    const height = startH * factor;
+    const factor = (Math.abs(point.x - anchorX) / startW + Math.abs(point.y - anchorY) / startH) / 2;
+    const width = Math.max(1, startW * factor);
+    const height = Math.max(1, startH * factor);
     left = handle.includes("w") ? anchorX - width : anchorX;
     right = handle.includes("w") ? anchorX : anchorX + width;
     top = handle.includes("n") ? anchorY - height : anchorY;
     bottom = handle.includes("n") ? anchorY : anchorY + height;
   } else {
-    if (handle === "e") right = Math.max(left + 16, point.x);
-    if (handle === "w") left = Math.min(right - 16, point.x);
-    if (handle === "s") bottom = Math.max(top + 16, point.y);
-    if (handle === "n") top = Math.min(bottom - 16, point.y);
+    if (handle === "e") right = Math.max(left + 1, point.x);
+    if (handle === "w") left = Math.min(right - 1, point.x);
+    if (handle === "s") bottom = Math.max(top + 1, point.y);
+    if (handle === "n") top = Math.min(bottom - 1, point.y);
   }
   applyContentBox(drag.slot, preview.width, { left, top, right, bottom }, drag.bounds);
 }
