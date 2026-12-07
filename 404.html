@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>人蔘產生器</title>
+  <script>
+    const match = location.pathname.match(/\/(v\d+\.\d+\.\d+)(?:\/|$)/);
+    if (match) {
+      location.replace("https://github.com/cccsdxtw/Ginseng_Generator/releases/tag/" + match[1]);
+    } else {
+      location.replace("/Ginseng_Generator/");
+    }
+  </script>
+</head>
+<body>
+  <p>正在回到人蔘產生器。</p>
+</body>
+</html>
