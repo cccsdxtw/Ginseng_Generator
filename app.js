@@ -43,6 +43,7 @@ const state = {
     clothes: { x: 1, y: 1 },
     decor: { x: 1, y: 1 },
   },
+  rotation: { head: 0, clothes: 0, decor: 0 },
 };
 const images = new Map();
 
@@ -247,7 +248,7 @@ function loadImage(src) {
   }));
 }
 
-function draw(ctx, selection, offsets, scales) {
+function draw(ctx, selection, offsets, scales, rotations) {
   const size = ctx.canvas.width;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -278,13 +279,33 @@ function draw(ctx, selection, offsets, scales) {
     const dy = offset ? offset.y * size : 0;
     const sx = scale ? scale.x : 1;
     const sy = scale ? scale.y : 1;
-    ctx.drawImage(image, dx, dy, size * sx, size * sy);
+    const dw = size * sx;
+    const dh = size * sy;
+    const angle = rotations && rotations[slot] ? rotations[slot] : 0;
+    if (!angle || slot === "base") {
+      ctx.drawImage(image, dx, dy, dw, dh);
+      continue;
+    }
+    const bounds = slotBounds(slot);
+    if (!bounds) {
+      ctx.drawImage(image, dx, dy, dw, dh);
+      continue;
+    }
+    const cx = dx + ((bounds.u0 + bounds.u1) / 2) * dw;
+    const cy = dy + ((bounds.v0 + bounds.v1) / 2) * dh;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.translate(-cx, -cy);
+    ctx.drawImage(image, dx, dy, dw, dh);
+    ctx.restore();
   }
 }
 
 function resetOffset(slot) {
   state.offset[slot] = { x: 0, y: 0 };
   state.scale[slot] = { x: 1, y: 1 };
+  state.rotation[slot] = 0;
 }
 
 function clampOffset(value) {
@@ -361,17 +382,17 @@ function contentRect(slot, canvasSize) {
   };
 }
 
-function applyContentBox(slot, canvasSize, box, bounds) {
+function applyCenteredBox(slot, canvasSize, cx, cy, width, height, bounds) {
   const spanU = Math.max(0.001, bounds.u1 - bounds.u0);
   const spanV = Math.max(0.001, bounds.v1 - bounds.v0);
-  const sx = clampScale((box.right - box.left) / (spanU * canvasSize));
-  const sy = clampScale((box.bottom - box.top) / (spanV * canvasSize));
+  const sx = clampScale(width / (spanU * canvasSize));
+  const sy = clampScale(height / (spanV * canvasSize));
   const dw = sx * canvasSize;
   const dh = sy * canvasSize;
   state.scale[slot] = { x: sx, y: sy };
   state.offset[slot] = {
-    x: clampOffset((box.left - bounds.u0 * dw) / canvasSize),
-    y: clampOffset((box.top - bounds.v0 * dh) / canvasSize),
+    x: clampOffset((cx - ((bounds.u0 + bounds.u1) / 2) * dw) / canvasSize),
+    y: clampOffset((cy - ((bounds.v0 + bounds.v1) / 2) * dh) / canvasSize),
   };
 }
 
@@ -388,6 +409,7 @@ function layoutResizeBox() {
   box.style.top = `${rect.top * view}px`;
   box.style.width = `${(rect.right - rect.left) * view}px`;
   box.style.height = `${(rect.bottom - rect.top) * view}px`;
+  box.style.transform = `rotate(${state.rotation[movingSlot]}rad)`;
 }
 
 let movingSlot = "";
@@ -439,8 +461,10 @@ function updateMoveControls() {
   ensureMovingSlot();
   const offset = movingSlot ? state.offset[movingSlot] : { x: 0, y: 0 };
   const scale = movingSlot ? state.scale[movingSlot] : { x: 1, y: 1 };
+  const angle = movingSlot ? state.rotation[movingSlot] : 0;
   const moved = Math.abs(offset.x) >= 0.001 || Math.abs(offset.y) >= 0.001
-    || Math.abs(scale.x - 1) >= 0.001 || Math.abs(scale.y - 1) >= 0.001;
+    || Math.abs(scale.x - 1) >= 0.001 || Math.abs(scale.y - 1) >= 0.001
+    || Math.abs(angle) >= 0.001;
   document.querySelector("#reset-place").disabled = !movingSlot || !moved;
   preview.classList.toggle("is-draggable", Boolean(movingSlot) && !drag);
   layoutResizeBox();
@@ -459,17 +483,24 @@ let drag = null;
 function resizeTo(point) {
   const start = drag.rect;
   const handle = drag.handle;
+  const angle = drag.angle;
+  const cx = (start.left + start.right) / 2;
+  const cy = (start.top + start.bottom) / 2;
+  const startW = Math.max(1, start.right - start.left);
+  const startH = Math.max(1, start.bottom - start.top);
+  const dx = point.x - cx;
+  const dy = point.y - cy;
+  const lx = dx * Math.cos(-angle) - dy * Math.sin(-angle);
+  const ly = dx * Math.sin(-angle) + dy * Math.cos(-angle);
   const corner = handle.length === 2;
-  let left = start.left;
-  let top = start.top;
-  let right = start.right;
-  let bottom = start.bottom;
+  let left = -startW / 2;
+  let top = -startH / 2;
+  let right = startW / 2;
+  let bottom = startH / 2;
   if (corner) {
-    const anchorX = handle.includes("w") ? start.right : start.left;
-    const anchorY = handle.includes("n") ? start.bottom : start.top;
-    const startW = Math.max(1, start.right - start.left);
-    const startH = Math.max(1, start.bottom - start.top);
-    const factor = (Math.abs(point.x - anchorX) / startW + Math.abs(point.y - anchorY) / startH) / 2;
+    const anchorX = handle.includes("w") ? startW / 2 : -startW / 2;
+    const anchorY = handle.includes("n") ? startH / 2 : -startH / 2;
+    const factor = (Math.abs(lx - anchorX) / startW + Math.abs(ly - anchorY) / startH) / 2;
     const width = Math.max(1, startW * factor);
     const height = Math.max(1, startH * factor);
     left = handle.includes("w") ? anchorX - width : anchorX;
@@ -477,18 +508,25 @@ function resizeTo(point) {
     top = handle.includes("n") ? anchorY - height : anchorY;
     bottom = handle.includes("n") ? anchorY : anchorY + height;
   } else {
-    if (handle === "e") right = Math.max(left + 1, point.x);
-    if (handle === "w") left = Math.min(right - 1, point.x);
-    if (handle === "s") bottom = Math.max(top + 1, point.y);
-    if (handle === "n") top = Math.min(bottom - 1, point.y);
+    if (handle === "e") right = Math.max(left + 1, lx);
+    if (handle === "w") left = Math.min(right - 1, lx);
+    if (handle === "s") bottom = Math.max(top + 1, ly);
+    if (handle === "n") top = Math.min(bottom - 1, ly);
   }
-  applyContentBox(drag.slot, preview.width, { left, top, right, bottom }, drag.bounds);
+  const localCx = (left + right) / 2;
+  const localCy = (top + bottom) / 2;
+  const newCx = cx + localCx * Math.cos(angle) - localCy * Math.sin(angle);
+  const newCy = cy + localCx * Math.sin(angle) + localCy * Math.cos(angle);
+  applyCenteredBox(drag.slot, preview.width, newCx, newCy, right - left, bottom - top, drag.bounds);
 }
 
 function moveDrag(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   const point = previewPoint(event);
-  if (drag.kind === "resize") resizeTo(point);
+  if (drag.kind === "rotate") {
+    const pointerAngle = Math.atan2(point.y - drag.center.y, point.x - drag.center.x);
+    state.rotation[drag.slot] = drag.startAngle + (pointerAngle - drag.startPointer);
+  } else if (drag.kind === "resize") resizeTo(point);
   else {
     state.offset[drag.slot] = {
       x: clampOffset(drag.originX + (point.x - drag.startX) / preview.width),
@@ -499,7 +537,7 @@ function moveDrag(event) {
 }
 
 function paintPreview() {
-  draw(preview.getContext("2d"), state, state.offset, state.scale);
+  draw(preview.getContext("2d"), state, state.offset, state.scale, state.rotation);
   renderCombo();
   updateMoveControls();
   for (const slot of SLOTS) {
@@ -521,6 +559,8 @@ function paintPreview() {
     if (Math.abs(offset.y) >= 0.001) params.set(`${slot}y`, offset.y.toFixed(3));
     if (Math.abs(scale.x - 1) >= 0.001) params.set(`${slot}w`, scale.x.toFixed(3));
     if (Math.abs(scale.y - 1) >= 0.001) params.set(`${slot}h`, scale.y.toFixed(3));
+    const degrees = state.rotation[slot] * 180 / Math.PI;
+    if (Math.abs(degrees) >= 0.1) params.set(`${slot}r`, degrees.toFixed(1));
   }
   params.set("bg", state.bg);
   history.replaceState(null, "", `#${params.toString()}`);
@@ -544,6 +584,8 @@ function readHash() {
       x: width == null || width === "" ? 1 : clampScale(Number(width)),
       y: height == null || height === "" ? 1 : clampScale(Number(height)),
     };
+    const degrees = Number(params.get(`${slot}r`));
+    state.rotation[slot] = Number.isFinite(degrees) ? degrees * Math.PI / 180 : 0;
   }
 }
 
@@ -652,7 +694,7 @@ function download() {
   const out = document.createElement("canvas");
   out.width = 400;
   out.height = 400;
-  draw(out.getContext("2d"), state, state.offset, state.scale);
+  draw(out.getContext("2d"), state, state.offset, state.scale, state.rotation);
   const link = document.createElement("a");
   const names = SLOTS.map((slot) => current(slot).name.replace(/\.(svg|png|jpe?g)$/i, ""));
   link.download = `人蔘-${names.join("-")}-${BG_NAME[state.bg]}.png`;
@@ -689,14 +731,26 @@ document.querySelector("#resizeBox").addEventListener("pointerdown", (event) => 
   event.preventDefault();
   event.stopPropagation();
   event.target.setPointerCapture(event.pointerId);
-  drag = {
-    kind: "resize",
-    handle,
-    slot: movingSlot,
-    pointerId: event.pointerId,
-    rect,
-    bounds: rect.bounds,
-  };
+  const center = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+  const point = previewPoint(event);
+  drag = handle === "rotate"
+    ? {
+      kind: "rotate",
+      slot: movingSlot,
+      pointerId: event.pointerId,
+      center,
+      startAngle: state.rotation[movingSlot],
+      startPointer: Math.atan2(point.y - center.y, point.x - center.x),
+    }
+    : {
+      kind: "resize",
+      handle,
+      slot: movingSlot,
+      pointerId: event.pointerId,
+      rect,
+      bounds: rect.bounds,
+      angle: state.rotation[movingSlot],
+    };
 });
 preview.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !movingSlot) return;
