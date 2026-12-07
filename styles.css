@@ -122,6 +122,10 @@ header code {
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
 
+.preview-wrap {
+  position: relative;
+}
+
 #preview {
   display: block;
   width: 100%;
@@ -129,6 +133,35 @@ header code {
   border-radius: 12px;
   touch-action: none;
 }
+
+#resizeBox {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--leaf);
+  pointer-events: none;
+}
+
+#resizeBox i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -7px 0 0 -7px;
+  box-sizing: border-box;
+  background: #fff;
+  border: 2px solid var(--leaf);
+  border-radius: 2px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#resizeBox i[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+#resizeBox i[data-handle="n"] { left: 50%; top: 0; cursor: ns-resize; }
+#resizeBox i[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+#resizeBox i[data-handle="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+#resizeBox i[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+#resizeBox i[data-handle="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+#resizeBox i[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+#resizeBox i[data-handle="w"] { left: 0; top: 50%; cursor: ew-resize; }
 
 #preview.is-draggable {
   cursor: grab;

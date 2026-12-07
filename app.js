@@ -38,6 +38,11 @@ const state = {
     clothes: { x: 0, y: 0 },
     decor: { x: 0, y: 0 },
   },
+  scale: {
+    head: { x: 1, y: 1 },
+    clothes: { x: 1, y: 1 },
+    decor: { x: 1, y: 1 },
+  },
 };
 const images = new Map();
 
@@ -242,7 +247,7 @@ function loadImage(src) {
   }));
 }
 
-function draw(ctx, selection, offsets) {
+function draw(ctx, selection, offsets, scales) {
   const size = ctx.canvas.width;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
@@ -268,19 +273,121 @@ function draw(ctx, selection, offsets) {
     const image = src && images.get(src);
     if (!image) continue;
     const offset = offsets && offsets[slot];
+    const scale = scales && scales[slot];
     const dx = offset ? offset.x * size : 0;
     const dy = offset ? offset.y * size : 0;
-    ctx.drawImage(image, dx, dy, size, size);
+    const sx = scale ? scale.x : 1;
+    const sy = scale ? scale.y : 1;
+    ctx.drawImage(image, dx, dy, size * sx, size * sy);
   }
 }
 
 function resetOffset(slot) {
   state.offset[slot] = { x: 0, y: 0 };
+  state.scale[slot] = { x: 1, y: 1 };
 }
 
 function clampOffset(value) {
   if (!Number.isFinite(value)) return 0;
-  return Math.max(-1.5, Math.min(1.5, value));
+  return Math.max(-3, Math.min(3, value));
+}
+
+function clampScale(value) {
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(0.2, Math.min(3, value));
+}
+
+const boundsCache = new WeakMap();
+
+function opaqueBounds(image) {
+  const cached = boundsCache.get(image);
+  if (cached) return cached;
+  const width = image.naturalWidth || image.width;
+  const height = image.naturalHeight || image.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0);
+  const data = ctx.getImageData(0, 0, width, height).data;
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] <= 24) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  const box = maxX < 0
+    ? { u0: 0, v0: 0, u1: 1, v1: 1 }
+    : { u0: minX / width, v0: minY / height, u1: (maxX + 1) / width, v1: (maxY + 1) / height };
+  boundsCache.set(image, box);
+  return box;
+}
+
+function slotBounds(slot) {
+  const item = findItem(slot, state[slot]);
+  const boxes = ["back", "front"]
+    .map((layer) => item && item[layer] && images.get(item[layer]))
+    .filter(Boolean)
+    .map(opaqueBounds);
+  if (!boxes.length) return null;
+  return {
+    u0: Math.min(...boxes.map((box) => box.u0)),
+    v0: Math.min(...boxes.map((box) => box.v0)),
+    u1: Math.max(...boxes.map((box) => box.u1)),
+    v1: Math.max(...boxes.map((box) => box.v1)),
+  };
+}
+
+function contentRect(slot, canvasSize) {
+  const bounds = slotBounds(slot);
+  if (!bounds) return null;
+  const dw = canvasSize * state.scale[slot].x;
+  const dh = canvasSize * state.scale[slot].y;
+  const dx = state.offset[slot].x * canvasSize;
+  const dy = state.offset[slot].y * canvasSize;
+  return {
+    left: dx + bounds.u0 * dw,
+    top: dy + bounds.v0 * dh,
+    right: dx + bounds.u1 * dw,
+    bottom: dy + bounds.v1 * dh,
+    bounds,
+  };
+}
+
+function applyContentBox(slot, canvasSize, box, bounds) {
+  const spanU = Math.max(0.001, bounds.u1 - bounds.u0);
+  const spanV = Math.max(0.001, bounds.v1 - bounds.v0);
+  const sx = clampScale((box.right - box.left) / (spanU * canvasSize));
+  const sy = clampScale((box.bottom - box.top) / (spanV * canvasSize));
+  const dw = sx * canvasSize;
+  const dh = sy * canvasSize;
+  state.scale[slot] = { x: sx, y: sy };
+  state.offset[slot] = {
+    x: clampOffset((box.left - bounds.u0 * dw) / canvasSize),
+    y: clampOffset((box.top - bounds.v0 * dh) / canvasSize),
+  };
+}
+
+function layoutResizeBox() {
+  const box = document.querySelector("#resizeBox");
+  const rect = movingSlot && contentRect(movingSlot, preview.width);
+  if (!rect || rect.right - rect.left < 2 || rect.bottom - rect.top < 2) {
+    box.hidden = true;
+    return;
+  }
+  const view = preview.clientWidth / preview.width;
+  box.hidden = false;
+  box.style.left = `${rect.left * view}px`;
+  box.style.top = `${rect.top * view}px`;
+  box.style.width = `${(rect.right - rect.left) * view}px`;
+  box.style.height = `${(rect.bottom - rect.top) * view}px`;
 }
 
 let movingSlot = "";
@@ -331,9 +438,12 @@ function renderCombo() {
 function updateMoveControls() {
   ensureMovingSlot();
   const offset = movingSlot ? state.offset[movingSlot] : { x: 0, y: 0 };
-  const moved = Math.abs(offset.x) >= 0.001 || Math.abs(offset.y) >= 0.001;
+  const scale = movingSlot ? state.scale[movingSlot] : { x: 1, y: 1 };
+  const moved = Math.abs(offset.x) >= 0.001 || Math.abs(offset.y) >= 0.001
+    || Math.abs(scale.x - 1) >= 0.001 || Math.abs(scale.y - 1) >= 0.001;
   document.querySelector("#reset-place").disabled = !movingSlot || !moved;
   preview.classList.toggle("is-draggable", Boolean(movingSlot) && !drag);
+  layoutResizeBox();
 }
 
 function previewPoint(event) {
@@ -346,18 +456,50 @@ function previewPoint(event) {
 
 let drag = null;
 
+function resizeTo(point) {
+  const start = drag.rect;
+  const handle = drag.handle;
+  const corner = handle.length === 2;
+  let left = start.left;
+  let top = start.top;
+  let right = start.right;
+  let bottom = start.bottom;
+  if (corner) {
+    const anchorX = handle.includes("w") ? start.right : start.left;
+    const anchorY = handle.includes("n") ? start.bottom : start.top;
+    const startW = Math.max(1, start.right - start.left);
+    const startH = Math.max(1, start.bottom - start.top);
+    const factor = Math.max(0.15, (Math.abs(point.x - anchorX) / startW + Math.abs(point.y - anchorY) / startH) / 2);
+    const width = startW * factor;
+    const height = startH * factor;
+    left = handle.includes("w") ? anchorX - width : anchorX;
+    right = handle.includes("w") ? anchorX : anchorX + width;
+    top = handle.includes("n") ? anchorY - height : anchorY;
+    bottom = handle.includes("n") ? anchorY : anchorY + height;
+  } else {
+    if (handle === "e") right = Math.max(left + 16, point.x);
+    if (handle === "w") left = Math.min(right - 16, point.x);
+    if (handle === "s") bottom = Math.max(top + 16, point.y);
+    if (handle === "n") top = Math.min(bottom - 16, point.y);
+  }
+  applyContentBox(drag.slot, preview.width, { left, top, right, bottom }, drag.bounds);
+}
+
 function moveDrag(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
   const point = previewPoint(event);
-  state.offset[drag.slot] = {
-    x: clampOffset(drag.originX + (point.x - drag.startX) / preview.width),
-    y: clampOffset(drag.originY + (point.y - drag.startY) / preview.height),
-  };
+  if (drag.kind === "resize") resizeTo(point);
+  else {
+    state.offset[drag.slot] = {
+      x: clampOffset(drag.originX + (point.x - drag.startX) / preview.width),
+      y: clampOffset(drag.originY + (point.y - drag.startY) / preview.height),
+    };
+  }
   paintPreview();
 }
 
 function paintPreview() {
-  draw(preview.getContext("2d"), state, state.offset);
+  draw(preview.getContext("2d"), state, state.offset, state.scale);
   renderCombo();
   updateMoveControls();
   for (const slot of SLOTS) {
@@ -374,8 +516,11 @@ function paintPreview() {
   for (const slot of SLOTS) {
     params.set(slot, state[slot]);
     const offset = state.offset[slot];
+    const scale = state.scale[slot];
     if (Math.abs(offset.x) >= 0.001) params.set(`${slot}x`, offset.x.toFixed(3));
     if (Math.abs(offset.y) >= 0.001) params.set(`${slot}y`, offset.y.toFixed(3));
+    if (Math.abs(scale.x - 1) >= 0.001) params.set(`${slot}w`, scale.x.toFixed(3));
+    if (Math.abs(scale.y - 1) >= 0.001) params.set(`${slot}h`, scale.y.toFixed(3));
   }
   params.set("bg", state.bg);
   history.replaceState(null, "", `#${params.toString()}`);
@@ -392,6 +537,12 @@ function readHash() {
     state.offset[slot] = {
       x: clampOffset(Number(params.get(`${slot}x`))),
       y: clampOffset(Number(params.get(`${slot}y`))),
+    };
+    const width = params.get(`${slot}w`);
+    const height = params.get(`${slot}h`);
+    state.scale[slot] = {
+      x: width == null || width === "" ? 1 : clampScale(Number(width)),
+      y: height == null || height === "" ? 1 : clampScale(Number(height)),
     };
   }
 }
@@ -501,7 +652,7 @@ function download() {
   const out = document.createElement("canvas");
   out.width = 400;
   out.height = 400;
-  draw(out.getContext("2d"), state, state.offset);
+  draw(out.getContext("2d"), state, state.offset, state.scale);
   const link = document.createElement("a");
   const names = SLOTS.map((slot) => current(slot).name.replace(/\.(svg|png|jpe?g)$/i, ""));
   link.download = `人蔘-${names.join("-")}-${BG_NAME[state.bg]}.png`;
@@ -531,12 +682,29 @@ document.querySelector("#reset-place").addEventListener("click", () => {
   paintPreview();
 });
 
+document.querySelector("#resizeBox").addEventListener("pointerdown", (event) => {
+  const handle = event.target.dataset.handle;
+  const rect = handle && movingSlot && contentRect(movingSlot, preview.width);
+  if (!rect) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.target.setPointerCapture(event.pointerId);
+  drag = {
+    kind: "resize",
+    handle,
+    slot: movingSlot,
+    pointerId: event.pointerId,
+    rect,
+    bounds: rect.bounds,
+  };
+});
 preview.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || !movingSlot) return;
   const point = previewPoint(event);
   event.preventDefault();
   preview.setPointerCapture(event.pointerId);
   drag = {
+    kind: "move",
     slot: movingSlot,
     pointerId: event.pointerId,
     startX: point.x,
@@ -547,6 +715,7 @@ preview.addEventListener("pointerdown", (event) => {
   preview.classList.add("is-dragging");
   preview.classList.remove("is-draggable");
 });
+window.addEventListener("resize", layoutResizeBox);
 preview.addEventListener("pointermove", (event) => {
   if (drag) moveDrag(event);
 });
@@ -558,6 +727,12 @@ function endDrag(event) {
 }
 preview.addEventListener("pointerup", endDrag);
 preview.addEventListener("pointercancel", endDrag);
+const resizeBox = document.querySelector("#resizeBox");
+resizeBox.addEventListener("pointermove", (event) => {
+  if (drag) moveDrag(event);
+});
+resizeBox.addEventListener("pointerup", endDrag);
+resizeBox.addEventListener("pointercancel", endDrag);
 downloadButton.addEventListener("click", download);
 
 for (const button of document.querySelectorAll(".bg-option")) {
