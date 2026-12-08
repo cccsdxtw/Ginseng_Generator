@@ -11,13 +11,27 @@ const LAYER_RE = /^(.*)\.(back|front)\.(svg|png|jpe?g)$/i;
 const PLAIN_RE = /^(.*)\.(svg|png|jpe?g)$/i;
 
 function parseFile(file) {
-  const layered = file.match(LAYER_RE);
+  const name = String(file || "").normalize("NFC");
+  const layered = name.match(LAYER_RE);
   if (layered) {
     return { stem: layered[1], layer: layered[2].toLowerCase(), ext: layered[3].toLowerCase() };
   }
-  const plain = file.match(PLAIN_RE);
+  const plain = name.match(PLAIN_RE);
   if (!plain) return null;
   return { stem: plain[1], layer: "front", ext: plain[2].toLowerCase() };
+}
+
+function normalizedExt(ext) {
+  const lower = String(ext || "").toLowerCase();
+  return lower === "jpeg" ? "jpg" : lower;
+}
+
+function pieceKey(parsed) {
+  return `${parsed.stem}.${normalizedExt(parsed.ext)}`.normalize("NFC").toLowerCase();
+}
+
+function layerWord(layer) {
+  return layer === "back" ? "背面" : "正面";
 }
 
 const BG_COLOR = {
@@ -56,14 +70,43 @@ const downloadButton = document.querySelector("#download");
 
 function collectItems(entries) {
   const groups = new Map();
+  const items = [];
   for (const entry of entries) {
     const parsed = parseFile(entry.name);
     if (!parsed) continue;
-    const name = `${parsed.stem}.${parsed.ext}`;
-    if (!groups.has(name)) groups.set(name, { id: name, name, back: null, front: null });
-    groups.get(name)[parsed.layer] = entry.url;
+    const key = pieceKey(parsed);
+    const group = groups.get(key);
+    if (group && group[parsed.layer]) {
+      const solo = { id: entry.name, name: entry.name, back: null, front: null, files: [entry.name] };
+      solo[parsed.layer] = entry.url;
+      items.push(solo);
+      continue;
+    }
+    if (!group) {
+      const name = `${parsed.stem}.${parsed.ext}`;
+      groups.set(key, { id: name, name, back: null, front: null, files: [] });
+      items.push(groups.get(key));
+    }
+    const item = groups.get(key);
+    item[parsed.layer] = entry.url;
+    item.files.push(entry.name);
   }
-  return [...groups.values()];
+  return items;
+}
+
+function uploadNameBlock(items, fileName) {
+  const parsed = parseFile(fileName);
+  if (!parsed) return "";
+  const key = pieceKey(parsed);
+  for (const item of items || []) {
+    if (!item || item.id === "none") continue;
+    for (const existing of item.files || [item.name]) {
+      const other = parseFile(existing);
+      if (!other || pieceKey(other) !== key) continue;
+      return `圖庫裡已經有「${existing}」的${layerWord(other.layer)}。同名的${layerWord(parsed.layer)}不能再送。`;
+    }
+  }
+  return "";
 }
 
 function catalogItems(driveFiles) {
@@ -261,6 +304,7 @@ function draw(ctx, selection, offsets, scales, rotations) {
   }
 
   const order = [
+    ["decor", "back"],
     ["clothes", "back"],
     ["head", "back"],
     ["base", "base"],
@@ -941,6 +985,12 @@ document.querySelector("#driveUploadForm").addEventListener("submit", async (eve
   }
   if (!name) {
     status.textContent = "檔名只能是圖片，例如 花冠.png 或 披風.back.png";
+    return;
+  }
+  const slotId = SLOTS.find((slot) => SLOT_NAME[slot] === document.querySelector("#driveSlot").value);
+  const blocked = uploadNameBlock(slotId ? CATALOG[slotId] : [], name);
+  if (blocked) {
+    status.textContent = blocked;
     return;
   }
   if (file.size > 2 * 1024 * 1024) {
