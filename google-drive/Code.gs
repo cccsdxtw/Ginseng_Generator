@@ -3,6 +3,8 @@
 // 別人從網頁送圖，只會進到「待審」裡面的「待審-頭飾」「待審-服飾」或「待審-裝飾」。
 // 這三個名字和正式的頭飾、服飾、裝飾不一樣，搬檔時才分得出來。
 // 看過之後，把圖從「待審 / 待審-頭飾」拖進「頭飾」。不能覆蓋同名檔，也不能刪你已經放好的裝備。
+// 花冠.png、花冠.front.png、花冠.back.png 算同一個名字。正式圖庫或待審裡已經有一張，另外兩張都不能再從網頁送。
+// 要一組正面加背面時，請自己把兩張放進正式的頭飾、服飾或裝飾。
 //
 // 1. 在 Google 雲端硬碟建一個資料夾，名稱就叫「人蔘圖庫」。
 // 2. 裡面再建三個資料夾：頭飾、服飾、裝飾。待審資料夾不用先建，程式會自己建。
@@ -136,24 +138,51 @@ function mimeForName(name) {
 function cleanName(value) {
   var name = String(value || "").replace(/\\/g, "/").split("/").pop().replace(/^\s+|\s+$/g, "");
   name = name.replace(/\s+/g, " ");
+  if (name.normalize) name = name.normalize("NFC");
   if (!name || name.length > 80 || name.indexOf("..") !== -1) return "";
   if (/[\\\/:*?"<>|]/.test(name)) return "";
   if (!isPicture(name)) return "";
   return name;
 }
 
+function nameParts(name) {
+  var folded = String(name || "");
+  if (folded.normalize) folded = folded.normalize("NFC");
+  var layered = folded.match(/^(.*)\.(back|front)\.(svg|png|jpe?g)$/i);
+  if (layered) return { stem: layered[1], layer: layered[2].toLowerCase(), ext: layered[3].toLowerCase() };
+  var plain = folded.match(/^(.*)\.(svg|png|jpe?g)$/i);
+  if (!plain) return null;
+  return { stem: plain[1], layer: "front", ext: plain[2].toLowerCase() };
+}
+
+function pieceKey(parts) {
+  var ext = parts.ext.toLowerCase() === "jpeg" ? "jpg" : parts.ext.toLowerCase();
+  var key = parts.stem + "." + ext;
+  return (key.normalize ? key.normalize("NFC") : key).toLowerCase();
+}
+
+function layerWord(layer) {
+  return layer === "back" ? "背面" : "正面";
+}
+
+function fileNames(folder) {
+  var names = [];
+  if (!folder) return names;
+  var files = folder.getFiles();
+  while (files.hasNext()) names.push(files.next().getName());
+  return names;
+}
+
+function pieceConflict(existingName, incoming) {
+  var existing = nameParts(existingName);
+  var next = nameParts(incoming);
+  if (!existing || !next || pieceKey(existing) !== pieceKey(next)) return "";
+  return "已經有「" + existingName + "」的" + layerWord(existing.layer) + "。同名的" + layerWord(next.layer) + "不能再送。";
+}
+
 function ensureFolder(parent, name) {
   var folders = parent.getFoldersByName(name);
   return folders.hasNext() ? folders.next() : parent.createFolder(name);
-}
-
-function folderHas(folder, name) {
-  if (!folder) return false;
-  var files = folder.getFiles();
-  while (files.hasNext()) {
-    if (files.next().getName() === name) return true;
-  }
-  return false;
 }
 
 function receiveUpload(params) {
@@ -177,12 +206,21 @@ function receiveUpload(params) {
 
   var root = libraryFolder();
   var live = slotFolder(root, slot);
-  if (folderHas(live, name) || folderHas(legacyReviewFolder(root, slot), name)) {
-    throw new Error("圖庫裡已經有這個檔名，不能覆蓋");
-  }
   var reviewName = "待審-" + slot;
-  var review = ensureFolder(ensureFolder(root, "待審"), reviewName);
-  if (folderHas(review, name)) throw new Error(reviewName + "裡已經有這個檔名");
+  var reviewParent = slotFolder(root, "待審");
+  var review = reviewParent ? slotFolder(reviewParent, reviewName) : null;
+  var piles = [
+    { where: "圖庫裡", names: fileNames(live) },
+    { where: "待審裡", names: fileNames(review).concat(fileNames(legacyReviewFolder(root, slot))) },
+  ];
+  for (var p = 0; p < piles.length; p++) {
+    var names = piles[p].names;
+    for (var i = 0; i < names.length; i++) {
+      var conflict = pieceConflict(names[i], name);
+      if (conflict) throw new Error(piles[p].where + conflict);
+    }
+  }
+  review = ensureFolder(ensureFolder(root, "待審"), reviewName);
   review.createFile(Utilities.newBlob(bytes, mimeForName(name), name));
   return { ok: true, message: "已送到「待審 / " + reviewName + "」。把它搬進「" + slot + "」之後，大家才看得到。" };
 }

@@ -18,7 +18,7 @@ python3 -m http.server
 
 直接點開檔案的話，瀏覽器讀不到資料夾，裝備會是空的。
 
-也可以從 [Releases](https://github.com/cccsdxtw/Ginseng_Generator/releases) 下載 `Ginseng_Generator-v2.6.0.zip`，解壓後用同樣的方式打開。
+也可以從 [Releases](https://github.com/cccsdxtw/Ginseng_Generator/releases) 下載 `Ginseng_Generator-v2.7.0.zip`，解壓後用同樣的方式打開。
 
 ## 怎麼配
 
@@ -46,9 +46,11 @@ assets/base.png     人蔘本體，不要蓋掉它
 SVG、PNG、JPG 都可以。圖要畫在 549×549 的正方形裡，人蔘的位置跟 `assets/base.png` 對齊，程式會整張鋪上去。
 
 - `斗笠.svg` 畫在人蔘前面
-- `名稱.back.svg` 畫在人蔘後面，葉子可以蓋住它
+- `名稱.back.svg` 畫在人蔘後面，葉子可以蓋住它。頭飾、服飾、裝飾都一樣
 - `名稱.front.svg` 畫在人蔘前面
 - 同一個名稱的 back 和 front 會合成一個按鈕。紅披風就是這樣，後面一塊布，前面一個領結
+- `花冠.png`、`花冠.front.png`、`花冠.back.png` 算同一個名字，`花冠.jpg` 和 `花冠.jpeg` 也算同一個。正式圖庫或待審裡已經有一張，網頁就不能再送另外兩張
+- 要一組正面加背面時，作者自己把兩張放進正式的頭飾、服飾或裝飾。網頁送圖不會幫已經存在的裝備補上另一面
 
 JPG 沒有透明，整張會蓋住人蔘。想留出人蔘，用 SVG 或 PNG。
 
@@ -76,7 +78,7 @@ JPG 沒有透明，整張會蓋住人蔘。想留出人蔘，用 SVG 或 PNG。
 - 右上角可以切換黑夜模式，這台電腦會記住
 - 製作名單 / 感恩專區
 - 歷史版本在 GitHub Releases。點目前這一版會留在這裡；點舊版會打開那一版的發行頁，可以看說明和下載。倉庫裡只留現在這一份程式
-- 最下面可以對 GitHub Releases 檢查更新。這一版是 v2.6.0
+- 最下面可以對 GitHub Releases 檢查更新。這一版是 v2.7.0
 
 ## 版號
 
