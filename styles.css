@@ -188,6 +188,8 @@ header code {
 }
 
 .drag-hint {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -198,11 +200,9 @@ header code {
   line-height: 1.35;
 }
 
-.drag-hint .text-btn {
-  padding: 2px;
-}
-
 .bg-picker {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -254,6 +254,8 @@ header code {
 }
 
 .combo {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -282,6 +284,8 @@ header code {
 }
 
 .actions {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;

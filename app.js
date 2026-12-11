@@ -443,7 +443,15 @@ function applyCenteredBox(slot, canvasSize, cx, cy, width, height, bounds) {
 function layoutResizeBox() {
   const box = document.querySelector("#resizeBox");
   const rect = movingSlot && contentRect(movingSlot, preview.width);
-  if (!rect || rect.right - rect.left < 2 || rect.bottom - rect.top < 2) {
+  const size = preview.width;
+  const onCanvas = rect
+    && rect.right - rect.left >= 2
+    && rect.bottom - rect.top >= 2
+    && rect.right > 0
+    && rect.bottom > 0
+    && rect.left < size
+    && rect.top < size;
+  if (!onCanvas) {
     box.hidden = true;
     return;
   }
@@ -1079,7 +1087,7 @@ function renderHistory() {
   }
 }
 
-const APP_VERSION = "v2.7.0";
+const APP_VERSION = "v2.8.0";
 const autoUpdateKey = "ginseng_auto_update";
 const RELEASES_API = "https://api.github.com/repos/cccsdxtw/Ginseng_Generator/releases?per_page=20";
 
